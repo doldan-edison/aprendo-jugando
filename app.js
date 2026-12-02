@@ -1,6 +1,6 @@
 'use strict';
 /* Aprendo Jugando — números, colores y letras con voz, para chiquitos. */
-const VERSION = '3';
+const VERSION = '4';
 const $ = (s, r = document) => r.querySelector(s);
 const azar = a => a[Math.floor(Math.random() * a.length)];
 const mezclar = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -83,6 +83,45 @@ const CAT_ANIMALES = {
   intro: '¡Vamos a conocer los animales!'
 };
 CATS.animales = CAT_ANIMALES;
+
+/* Formas: dibujadas en SVG (100×100). */
+const poli = (n, r, giro = -90, r2) => Array.from({ length: n * (r2 ? 2 : 1) }, (_, i) => {
+  const rr = r2 && i % 2 ? r2 : r, a = (giro + i * 360 / (n * (r2 ? 2 : 1))) * Math.PI / 180;
+  return (50 + rr * Math.cos(a)).toFixed(1) + ',' + (52 + rr * Math.sin(a)).toFixed(1);
+}).join(' ');
+const FORMAS_SVG = {
+  'círculo': '<circle cx="50" cy="50" r="42"/>',
+  'cuadrado': '<rect x="12" y="12" width="76" height="76" rx="5"/>',
+  'triángulo': '<polygon points="50,8 95,88 5,88" stroke-linejoin="round"/>',
+  'estrella': `<polygon points="${poli(5, 46, -90, 20)}" stroke-linejoin="round"/>`,
+  'corazón': '<path d="M50 90 C22 68 4 50 10 30 C16 10 40 6 50 26 C60 6 84 10 90 30 C96 50 78 68 50 90Z"/>',
+  'rectángulo': '<rect x="5" y="25" width="90" height="50" rx="5"/>',
+  'luna': '<path d="M56.7 8.6 A42 42 0 1 0 83.4 75.4 A36 36 0 0 1 56.7 8.6Z" stroke-linejoin="round"/>',
+  'óvalo': '<ellipse cx="50" cy="50" rx="30" ry="45"/>',
+  'rombo': '<polygon points="50,3 88,50 50,97 12,50" stroke-linejoin="round"/>',
+  'cruz': '<polygon points="36,7 64,7 64,36 93,36 93,64 64,64 64,93 36,93 36,64 7,64 7,36 36,36" stroke-linejoin="round"/>',
+  'hexágono': `<polygon points="${poli(6, 46, 0)}" stroke-linejoin="round"/>`
+};
+const formaSvg = (id, color, borde = 'rgba(0,0,0,.18)') =>
+  `<svg viewBox="-4 -4 108 108" class="forma"><g fill="${color}" stroke="${borde}" stroke-width="5">${FORMAS_SVG[id]}</g></svg>`;
+CATS.formas = {
+  nombre: 'Formas', color: '#c9184a', inicio: 3,
+  ico: '<span class="mini">' + ['círculo', 'triángulo', 'estrella'].map(f => formaSvg(f, '#fff', 'none')).join('') + '</span>',
+  items: [
+    ['círculo', 'el', '⚽', 'es redondo como la pelota'], ['cuadrado', 'el', '🎁', 'tiene cuatro lados iguales, como el regalo'],
+    ['triángulo', 'el', '🍕', 'tiene tres lados, como un pedazo de pizza'], ['estrella', 'la', '⭐', 'brilla en el cielo'],
+    ['corazón', 'el', '❤️', 'es para decir te quiero'], ['rectángulo', 'el', '🚪', 'es largo, como la puerta'],
+    ['luna', 'la', '🌙', 'sale de noche'], ['óvalo', 'el', '🥚', 'tiene forma de huevo'],
+    ['rombo', 'el', '🪁', 'es como la pandorga'], ['cruz', 'la', '➕', 'es como el signo de más'],
+    ['hexágono', 'el', '🐝', 'tiene seis lados, como la casita de las abejas']
+  ].map(([id, art, ej, como], i) => ({ id, habla: id, art, ej, como, color: PALETA[[0, 5, 3, 2, 8, 1, 7, 4, 6, 9, 2][i]] })),
+  el: it => it.art + ' ' + it.habla,
+  ese: it => it.art === 'la' ? 'Esa es' : 'Ese es',
+  pregunta: it => `¿Dónde está ${it.art} ${it.habla}?`,
+  globo: it => `¡Tocá el globo con ${it.art} ${it.habla}!`,
+  nuevo: it => `¡Mirá! ¡Una forma nueva! ${may(it.art)} ${it.habla}.`,
+  intro: '¡Vamos a conocer las formas!'
+};
 
 const FIGUS = [
   ['🐶', 'perrito', 'm'], ['🐱', 'gatito', 'm'], ['🐰', 'conejo', 'm'], ['🦁', 'león', 'm'], ['🐯', 'tigre', 'm'], ['🐻', 'oso', 'm'],
@@ -239,10 +278,11 @@ const confeti = (() => {
 })();
 
 /* ---------- Fichas ---------- */
-function ficha(c, it) {
+function ficha(c, it, fijo) {
   if (c === 'numeros') return `<div class="tile num${it.n > 9 ? ' dos' : ''}" style="--c:${PALETA[(it.n - 1) % 10]}"><span>${it.id}</span></div>`;
   if (c === 'colores') return `<div class="tile col"><div class="mancha${it.id === 'blanco' ? ' borde' : ''}" style="--c:${it.hex}"></div></div>`;
   if (c === 'animales') return `<div class="tile ani"><span>${it.ej}</span></div>`;
+  if (c === 'formas') return `<div class="tile for">${formaSvg(it.id, fijo ? it.color : azar(PALETA))}</div>`;
   const i = CATS.letras.items.indexOf(it);
   return `<div class="tile let" style="--c:${PALETA[i % 10]}"><span>${it.id}</span></div>`;
 }
@@ -275,7 +315,7 @@ function rInicio() {
     <div class="barra"><button class="redondo" data-acc="album" aria-label="Mis premios">⭐${S.figus.length ? `<b class="cuenta">${S.figus.length}</b>` : ''}</button>
       <button class="redondo engranaje" id="engranaje" aria-label="Papás (mantener apretado)">⚙️</button></div>
     <h1 class="titulo">${'Aprendo Jugando'.split('').map((l, i) => l === ' ' ? ' ' : `<span style="color:${PALETA[i % 10]};animation-delay:${i * .12}s">${l}</span>`).join('')}</h1>
-    <div class="grandes cuatro">${Object.entries(CATS).map(([k, C]) => `<button class="btn-grande" style="--c:${C.color}" data-acc="cat" data-c="${k}"><span class="ico">${C.ico}</span>${C.nombre}</button>`).join('')}</div>
+    <div class="grandes cats" style="--n:${Object.keys(CATS).length}">${Object.entries(CATS).map(([k, C]) => `<button class="btn-grande" style="--c:${C.color}" data-acc="cat" data-c="${k}"><span class="ico">${C.ico}</span>${C.nombre}</button>`).join('')}</div>
   </div>`);
   alTocar = (a, b) => {
     if (a === 'cat') { sonido.toque(); pantallaCompleta(); ir({ p: 'menu', c: b.dataset.c }); }
@@ -301,7 +341,7 @@ function rMenu(c) {
 function rConocer(c) {
   const C = CATS[c], cs = catSt(c);
   const t = mostrar(`<div class="pantalla">${barra(`<div class="sub">${C.nombre}</div>`)}
-    <div class="galeria">${C.items.map((it, i) => `<button class="celda${i < cs.abiertos ? '' : ' bloq'}" data-acc="ver" data-i="${i}">${ficha(c, it)}</button>`).join('')}</div></div>`);
+    <div class="galeria">${C.items.map((it, i) => `<button class="celda${i < cs.abiertos ? '' : ' bloq'}" data-acc="ver" data-i="${i}">${ficha(c, it, true)}</button>`).join('')}</div></div>`);
   hablar(C.intro);
   alTocar = (a, b) => {
     const i = +b.dataset.i;
@@ -317,11 +357,12 @@ function verItem(c, i) {
   if (c === 'numeros') extra = `<div class="extra${it.n > 10 ? ' chico' : ''}">${Array.from({ length: it.n }, (_, k) => `<span class="o">${OBJ_CONTAR[(it.n - 1) % 10]}${it.n <= 10 ? `<b>${k + 1}</b>` : ''}</span>`).join('')}</div>`;
   if (c === 'colores') extra = `<div class="emoji">${it.ej}</div><div class="palabra" style="color:${it.id === 'blanco' ? '#999' : it.hex}">${it.id}</div>`;
   if (c === 'animales') extra = `<div class="palabra">${it.habla}</div>`;
+  if (c === 'formas') extra = `<div class="emoji">${it.ej}</div><div class="palabra">${it.habla}</div>`;
   if (c === 'letras') extra = `<div class="emoji">${it.ej}</div><div class="palabra"><em>${it.pal.charAt(0).toUpperCase()}</em>${it.pal.slice(1)}</div>`;
   ov.innerHTML = `<button class="redondo cerrar" data-z="cerrar">✖️</button>
     ${i > 0 ? '<button class="redondo flecha izq" data-z="ant">◀️</button>' : ''}
     ${i < cs.abiertos - 1 ? '<button class="redondo flecha der" data-z="sig">▶️</button>' : ''}
-    <button data-z="otra" class="grande">${ficha(c, it)}</button>${extra}`;
+    <button data-z="otra" class="grande">${ficha(c, it, true)}</button>${extra}`;
   app.appendChild(ov);
   ov.onclick = e => {
     const b = e.target.closest('[data-z]'), a = b ? b.dataset.z : 'cerrar';
@@ -344,6 +385,8 @@ async function presentar(c, it, ov, z) {
     } else os.forEach(o => o.classList.add('ve'));
   } else if (c === 'colores') {
     await decir(`${may(it.id)}. ¡${may(it.id)} ${it.como}!`);
+  } else if (c === 'formas') {
+    await decir(`${may(it.art)} ${it.habla}. ¡${may(it.art)} ${it.habla} ${it.como}!`);
   } else if (c === 'animales') {
     await decir(`${may(it.art)} ${it.habla}. ¡${may(it.art)} ${it.habla} ${it.hace}!`);
   } else {
@@ -356,7 +399,7 @@ async function mostrarNuevo(c, t) {
   const cs = catSt(c), C = CATS[c], it = C.items.find(x => x.id === cs.nuevo);
   cs.nuevo = null; guardar(); if (!it) return;
   const ov = document.createElement('div'); ov.className = 'zoom nuevo';
-  ov.innerHTML = `<div class="cartel">¡Nuevo!</div>${ficha(c, it)}`;
+  ov.innerHTML = `<div class="cartel">¡Nuevo!</div>${ficha(c, it, true)}`;
   app.appendChild(ov); sonido.fanfarria(); confeti(70);
   await decir(C.nuevo(it)); if (!vigente(t)) return;
   await espera(300); ov.remove();
@@ -450,7 +493,7 @@ function soltarGlobo(G, it, alto = 1.02) {
   const el = document.createElement('div');
   el.className = 'globo';
   if (G.c === 'colores') { el.style.setProperty('--g', it.hex); if (it.id === 'blanco') el.classList.add('blanco'); }
-  else { el.style.setProperty('--g', azar(COL_GLOBO)); el.textContent = G.c === 'animales' ? it.ej : it.id; if (G.c === 'numeros' && it.id.length > 1) el.classList.add('chico-txt'); }
+  else { el.style.setProperty('--g', azar(COL_GLOBO)); if (G.c === 'formas') el.innerHTML = formaSvg(it.id, '#fff', 'rgba(0,0,0,.15)'); else el.textContent = G.c === 'animales' ? it.ej : it.id; if (G.c === 'numeros' && it.id.length > 1) el.classList.add('chico-txt'); }
   G.cielo.appendChild(el);
   const w = el.offsetWidth, carriles = Math.max(2, Math.floor(W / (w * 1.15)));
   const ocupados = new Set(G.globos.filter(g => g.y > H - w * 2.2).map(g => g.carril));
@@ -555,7 +598,7 @@ function rPadres() {
       <button class="btn" data-acc="probar">🔊 Probar</button></div>
     ${Object.entries(CATS).map(([c, C]) => { const cs = catSt(c); return `<div class="caja"><h3>${C.nombre}</h3>
       <div class="nivel">Abiertos: <button class="btn gris" data-acc="menos" data-c="${c}">−</button><b>${cs.abiertos}</b><button class="btn" data-acc="mas" data-c="${c}">+</button> <span>· opciones en pantalla: ${Math.min(cs.opc, cs.abiertos)}</span></div>
-      <div class="chips">${C.items.map((it, i) => { const st = itemSt(c, it.id); return `<span class="chip ${estado(c, it, i)}"><b>${c === 'colores' ? `<span style="color:${it.hex === '#ffffff' ? '#aaa' : it.hex}">●</span>` : c === 'animales' ? it.ej : it.id}</b>${st.ok}✓ ${st.mal}✗</span>`; }).join('')}</div></div>`; }).join('')}
+      <div class="chips">${C.items.map((it, i) => { const st = itemSt(c, it.id); return `<span class="chip ${estado(c, it, i)}"><b>${c === 'colores' ? `<span style="color:${it.hex === '#ffffff' ? '#aaa' : it.hex}">●</span>` : c === 'animales' ? it.ej : c === 'formas' ? formaSvg(it.id, it.color) : it.id}</b>${st.ok}✓ ${st.mal}✗</span>`; }).join('')}</div></div>`; }).join('')}
     <div class="caja"><p class="leyenda">Verde: ya lo sabe · Amarillo: aprendiendo · Rojo: le está costando · Gris: todavía no apareció.<br>
       Cuando acierta todo lo abierto (3 de 4 veces seguidas cada uno), se abre el siguiente solo. Si acierta casi siempre, aparecen más opciones a la vez; si se equivoca seguido, vuelven a ser menos.<br>
       Si ya sabe varios, subí "Abiertos" con el +.</p>
