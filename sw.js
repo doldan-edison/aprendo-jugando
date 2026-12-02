@@ -1,6 +1,6 @@
 // Funciona sin internet: guarda todo y lo actualiza en segundo plano.
-const CACHE = 'aprendo-v2';
-const ARCHIVOS = ['./', 'index.html', 'app.js?v=2', 'estilo.css?v=2', 'manifest.webmanifest',
+const CACHE = 'aprendo-v3';
+const ARCHIVOS = ['./', 'index.html', 'app.js?v=3', 'estilo.css?v=3', 'manifest.webmanifest',
   'iconos/icono-192.png', 'iconos/icono-512.png', 'iconos/icono-maskable.png', 'iconos/apple-touch.png'];
 
 self.addEventListener('install', e => {

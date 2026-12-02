@@ -1,6 +1,6 @@
 'use strict';
 /* Aprendo Jugando — números, colores y letras con voz, para chiquitos. */
-const VERSION = '2';
+const VERSION = '3';
 const $ = (s, r = document) => r.querySelector(s);
 const azar = a => a[Math.floor(Math.random() * a.length)];
 const mezclar = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -196,7 +196,17 @@ const sonido = (() => {
     acierto() { [784, 988, 1319].forEach((f, i) => nota(f, i * .08, .35, 'triangle', .16)); },
     error() { nota(330, 0, .25, 'sine', .1, 220); },
     toque() { nota(700, 0, .08, 'sine', .07); },
-    pop() { nota(900, 0, .12, 'square', .07, 200); nota(1600, .02, .1, 'triangle', .08); },
+    pop() {
+      // Estallido de globo: ruido muy corto y fuerte que se apaga enseguida, más un golpe grave.
+      const c = ac(); if (!c) return;
+      const t = c.currentTime, n = Math.floor(c.sampleRate * .25), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 6);
+      const src = c.createBufferSource(); src.buffer = buf;
+      const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 600;
+      const g = c.createGain(); g.gain.setValueAtTime(.9, t); g.gain.exponentialRampToValueAtTime(.001, t + .18);
+      src.connect(hp).connect(g).connect(c.destination); src.start(t);
+      nota(140, 0, .12, 'sine', .35, 50);
+    },
     fanfarria() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => nota(f, i * .12, .45, 'triangle', .15)); }
   };
 })();
@@ -473,7 +483,7 @@ async function tocarGlobo(G, g) {
   if (g.it === G.obj) {
     g.pum = true; G.esperando = true;
     if (!G.contado) { G.contado = true; registrar(G.c, g.it.id, true); }
-    chispas(g.el, 10); sonido.pop(); setTimeout(() => sonido.acierto(), 120);
+    chispas(g.el, 10); sonido.pop(); setTimeout(() => sonido.acierto(), 260);
     g.el.classList.add('revienta'); setTimeout(() => { g.muerto = true; g.el.remove(); }, 320);
     G.aciertos++; app.querySelectorAll('.progreso i')[G.aciertos - 1]?.classList.add('lleno');
     await decir(`${azar(['¡Pum!', '¡Sí!', '¡Muy bien!', '¡Bravo!'])} ¡${may(C.el(g.it))}!`); if (!vigente(G.t)) return;
