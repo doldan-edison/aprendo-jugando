@@ -11,3 +11,9 @@ La dificultad sube sola: cuando acierta todo lo abierto se abre el siguiente nú
 Panel de papás: mantener apretado el engranaje 1,5 s (nombre del bebé, voz, velocidad, progreso, salir).
 
 Es una página web instalable (PWA): abrila en Chrome del celular → menú ⋮ → "Agregar a pantalla principal" / "Instalar app". Funciona sin internet una vez instalada.
+
+## Compatibilidad
+
+Pensada también para tablets viejas (por ejemplo Galaxy Tab E con Chrome actualizado): no usa CSS ni JavaScript de Chrome nuevo y los emojis se muestran con dibujos propios.
+
+Los dibujos de emojis son de [Twemoji](https://github.com/jdecked/twemoji) (CC-BY 4.0), en la carpeta `emoji/`. Si se agrega un emoji nuevo al código, hay que bajar su SVG a esa carpeta y sumarlo a la lista de `sw.js`.

@@ -1,6 +1,6 @@
 'use strict';
 /* Aprendo Jugando — números, colores y letras con voz, para chiquitos. */
-const VERSION = '6';
+const VERSION = '7';
 const $ = (s, r = document) => r.querySelector(s);
 const azar = a => a[Math.floor(Math.random() * a.length)];
 const mezclar = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -335,7 +335,7 @@ const confeti = (() => {
     if (ps.length) requestAnimationFrame(paso); else { corriendo = false; cx.clearRect(0, 0, cv.width, cv.height); }
   }
   return (n = 140) => {
-    const k = devicePixelRatio || 1; cv.width = innerWidth * k; cv.height = innerHeight * k;
+    const k = Math.min(devicePixelRatio || 1, 1.5); cv.width = innerWidth * k; cv.height = innerHeight * k;
     for (let i = 0; i < n; i++) ps.push({ x: cv.width * Math.random(), y: -20 - Math.random() * cv.height * .5, vx: (Math.random() - .5) * 6 * k, vy: Math.random() * 4 * k, r: 0, vr: (Math.random() - .5) * .3, s: (8 + Math.random() * 10) * k, c: azar(PALETA), t: performance.now() });
     if (!corriendo) { corriendo = true; antes = performance.now(); requestAnimationFrame(paso); }
   };
@@ -350,6 +350,43 @@ function ficha(c, it, fijo) {
   const i = CATS.letras.items.indexOf(it);
   return `<div class="tile let" style="--c:${PALETA[i % 10]}"><span>${it.id}</span></div>`;
 }
+
+/* ---------- Emojis dibujados ----------
+   Cada emoji se muestra con su dibujo de Twemoji (carpeta emoji/), así se ve igual en una tablet vieja
+   que no trae los emojis nuevos. Si el navegador no entiende la expresión, quedan los emojis del sistema. */
+let RE_EMO = null;
+try { RE_EMO = new RegExp('\\p{Extended_Pictographic}\\uFE0F?(?:\\u200D\\p{Extended_Pictographic}\\uFE0F?)*', 'gu'); } catch (e) { }
+function archivoEmoji(e) {
+  const cps = Array.from(e).map(c => c.codePointAt(0)), zwj = cps.indexOf(0x200d) >= 0;
+  return cps.filter(c => zwj || c !== 0xfe0f).map(c => c.toString(16)).join('-');
+}
+function dibujarEmojis(raiz) {
+  if (!RE_EMO || !raiz) return;
+  const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT, null, false), nodos = [];
+  while (w.nextNode()) {
+    const n = w.currentNode; RE_EMO.lastIndex = 0;
+    if (RE_EMO.test(n.nodeValue) && n.parentNode && !n.parentNode.closest('select, option, textarea')) nodos.push(n);
+  }
+  nodos.forEach(n => {
+    const t = n.nodeValue, f = document.createDocumentFragment(); let ult = 0, m;
+    RE_EMO.lastIndex = 0;
+    while ((m = RE_EMO.exec(t))) {
+      const e = m[0];
+      if (m.index > ult) f.appendChild(document.createTextNode(t.slice(ult, m.index)));
+      const img = document.createElement('img');
+      img.className = 'emoji-img'; img.alt = e; img.draggable = false;
+      img.onerror = () => { if (img.parentNode) img.parentNode.replaceChild(document.createTextNode(e), img); };
+      img.src = 'emoji/' + archivoEmoji(e) + '.svg';
+      f.appendChild(img); ult = m.index + e.length;
+    }
+    if (ult < t.length) f.appendChild(document.createTextNode(t.slice(ult)));
+    if (n.parentNode) n.parentNode.replaceChild(f, n);
+  });
+}
+if (RE_EMO && window.MutationObserver) new MutationObserver(ms => ms.forEach(m => {
+  if (m.type === 'characterData') return dibujarEmojis(m.target.parentNode);
+  for (let i = 0; i < m.addedNodes.length; i++) { const n = m.addedNodes[i]; dibujarEmojis(n.nodeType === 1 ? n : n.parentNode); }
+})).observe(document.body, { childList: true, subtree: true, characterData: true });
 
 /* ---------- Pantallas y navegación ---------- */
 const app = $('#app');
@@ -415,7 +452,7 @@ function rConocer(c) {
 let zoomTok = 0;
 function verItem(c, i) {
   const C = CATS[c], cs = catSt(c), it = C.items[i], z = ++zoomTok;
-  $('.zoom')?.remove();
+  if ($('.zoom')) $('.zoom').remove();
   const ov = document.createElement('div'); ov.className = 'zoom';
   let extra = '';
   if (c === 'numeros') extra = `<div class="extra${it.n > 10 ? ' chico' : ''}">${Array.from({ length: it.n }, (_, k) => `<span class="o">${OBJ_CONTAR[(it.n - 1) % 10]}${it.n <= 10 ? `<b>${k + 1}</b>` : ''}</span>`).join('')}</div>`;
@@ -499,6 +536,7 @@ async function consigna(J, txt) {
   if (J.oyeId === id && vigente(J.t)) { J.oye = false; document.body.classList.remove('escucha'); }
 }
 const eseDe = (C, it) => typeof C.ese === 'function' ? C.ese(it) : C.ese;
+function marcar(n) { const i = app.querySelectorAll('.progreso i')[n - 1]; if (i) i.classList.add('lleno'); }
 function elogio() { return S.nombre && Math.random() < .35 ? `¡Muy bien, ${S.nombre}!` : azar(ELOGIOS); }
 async function tocarOp(J, i, btn) {
   if (J.bloqueo || J.oye) return;
@@ -508,7 +546,7 @@ async function tocarOp(J, i, btn) {
     if (!J.contado) { J.contado = true; registrar(J.c, it.id, true); }
     btn.classList.remove('pista'); btn.classList.add('bien'); chispas(btn); sonido.acierto();
     app.querySelectorAll('.op').forEach(o => { if (o !== btn) o.classList.add('apagado'); });
-    J.aciertos++; app.querySelectorAll('.progreso i')[J.aciertos - 1]?.classList.add('lleno');
+    J.aciertos++; marcar(J.aciertos);
     await decir(`${elogio()} ¡${may(C.el(it))}!`); if (!vigente(J.t)) return;
     if (J.aciertos >= RONDA) celebrar(J.t, () => rBuscar(J.c));
     else { await espera(200); if (vigente(J.t)) siguientePregunta(J); }
@@ -516,7 +554,7 @@ async function tocarOp(J, i, btn) {
     if (!J.contado) { J.contado = true; registrar(J.c, J.obj.id, false); }
     J.errores++;
     btn.classList.remove('mal'); void btn.offsetWidth; btn.classList.add('mal'); sonido.error();
-    if (J.errores >= 2) app.querySelectorAll('.op')[J.ops.indexOf(J.obj)]?.classList.add('pista');
+    if (J.errores >= 2) { const p = app.querySelectorAll('.op')[J.ops.indexOf(J.obj)]; if (p) p.classList.add('pista'); }
     consigna(J, `${eseDe(C, it)} ${C.el(it)}. ${C.pregunta(J.obj)}`);
   }
 }
@@ -558,13 +596,13 @@ function soltarGlobo(G, it, alto = 1.02) {
   el.className = 'globo';
   if (G.c === 'colores') { el.style.setProperty('--g', it.hex); if (it.id === 'blanco') el.classList.add('blanco'); }
   else { el.style.setProperty('--g', azar(COL_GLOBO)); if (G.c === 'formas') el.innerHTML = formaSvg(it.id, '#fff', 'rgba(0,0,0,.15)'); else el.textContent = CATS[G.c].emoji ? it.ej : it.id; if (G.c === 'numeros' && it.id.length > 1) el.classList.add('chico-txt'); }
-  G.cielo.appendChild(el);
+  const pos = document.createElement('div'); pos.className = 'gpos'; pos.appendChild(el); G.cielo.appendChild(pos);
   const w = el.offsetWidth, carriles = Math.max(2, Math.floor(W / (w * 1.15)));
   const ocupados = new Set(G.globos.filter(g => g.y > H - w * 2.2).map(g => g.carril));
   const libres = [...Array(carriles).keys()].filter(k => !ocupados.has(k));
   const carril = libres.length ? azar(libres) : Math.floor(Math.random() * carriles);
-  const g = { it, el, carril, x: (carril + .5) * (W / carriles) - w / 2, y: H * alto, vel: H / (8.5 + Math.random() * 2.5), fase: Math.random() * 6 };
-  el.style.left = g.x + 'px'; el.style.top = g.y + 'px';
+  const g = { it, el, pos, carril, x: (carril + .5) * (W / carriles) - w / 2, y: H * alto, vel: H / (8.5 + Math.random() * 2.5), fase: Math.random() * 6 };
+  pos.style.transform = 'translate3d(' + g.x + 'px,' + g.y + 'px,0)';
   el.addEventListener('pointerdown', e => { e.preventDefault(); sonido.despertar(); tocarGlobo(G, g); });
   G.globos.push(g); G.ultSpawn = performance.now();
 }
@@ -574,8 +612,8 @@ function moverGlobos(G, dt, ahora) {
   G.globos.forEach(g => {
     if (g.muerto) return;
     g.y -= g.vel * dt; g.fase += dt * 1.6;
-    g.el.style.top = g.y + 'px'; g.el.style.left = (g.x + Math.sin(g.fase) * 10) + 'px';
-    if (g.y < -g.el.offsetHeight * 1.8) { g.muerto = true; g.el.remove(); }
+    g.pos.style.transform = 'translate3d(' + (g.x + Math.sin(g.fase) * 10).toFixed(1) + 'px,' + g.y.toFixed(1) + 'px,0)';
+    if (g.y < -g.el.offsetHeight * 1.8) { g.muerto = true; g.pos.remove(); }
   });
   G.globos = G.globos.filter(g => !g.muerto);
   if (G.esperando) return;
@@ -591,8 +629,8 @@ async function tocarGlobo(G, g) {
     g.pum = true; G.esperando = true;
     if (!G.contado) { G.contado = true; registrar(G.c, g.it.id, true); }
     chispas(g.el, 10); sonido.pop(); setTimeout(() => sonido.acierto(), 260);
-    g.el.classList.add('revienta'); setTimeout(() => { g.muerto = true; g.el.remove(); }, 320);
-    G.aciertos++; app.querySelectorAll('.progreso i')[G.aciertos - 1]?.classList.add('lleno');
+    g.el.classList.add('revienta'); setTimeout(() => { g.muerto = true; g.pos.remove(); }, 320);
+    G.aciertos++; marcar(G.aciertos);
     await decir(`${azar(['¡Pum!', '¡Sí!', '¡Muy bien!', '¡Bravo!'])} ¡${may(C.el(g.it))}!`); if (!vigente(G.t)) return;
     if (G.aciertos >= RONDA) celebrar(G.t, () => rGlobos(G.c));
     else nuevoObjetivo(G);
@@ -674,7 +712,7 @@ function rPadres() {
       <p class="leyenda">Para que no pueda salir de la app: en Android activá <b>Fijar app</b> (Ajustes → Seguridad → Fijar apps) y fijala desde la vista de apps recientes.</p>
       <button class="btn gris" data-acc="salir">🚪 Salir de la app</button>
       <button class="btn rojo" data-acc="borrar">Borrar todo el progreso</button>
-      <p class="leyenda">Versión ${VERSION}</p></div>
+      <p class="leyenda">Versión ${VERSION} · Dibujos de emojis: Twemoji (CC-BY 4.0)</p></div>
   </div></div>`);
   app.querySelectorAll('[data-tema]').forEach(ch => ch.onchange = () => {
     const k = ch.dataset.tema;
@@ -704,7 +742,7 @@ function rPadres() {
 const instalada = () => matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone;
 function pantallaCompleta() {
   const d = document.documentElement;
-  if (!document.fullscreenElement && d.requestFullscreen && !instalada()) d.requestFullscreen({ navigationUI: 'hide' }).catch(() => { });
+  if (!document.fullscreenElement && d.requestFullscreen && !instalada()) { try { const p = d.requestFullscreen({ navigationUI: 'hide' }); if (p && p.catch) p.catch(() => { }); } catch (e) { } }
 }
 let saliendo = false;
 // El botón "atrás" de Android navega dentro del juego y nunca saca de la app.
@@ -718,7 +756,7 @@ addEventListener('popstate', () => {
 });
 function salirDeVerdad() {
   saliendo = true;
-  if (document.fullscreenElement) document.exitFullscreen().catch(() => { });
+  if (document.fullscreenElement) { try { const p = document.exitFullscreen(); if (p && p.catch) p.catch(() => { }); } catch (e) { } }
   history.go(-2);
   setTimeout(() => { window.close(); }, 300);
   setTimeout(() => { saliendo = false; }, 1500);
