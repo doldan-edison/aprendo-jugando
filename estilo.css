@@ -267,3 +267,8 @@ img.emoji-img { height: 1em; width: 1em; margin: 0 .05em 0 .1em; vertical-align:
   .grandes.cats[data-muchos] { grid-template-columns: repeat(4, 1fr); }
   .grandes.cats[data-muchos] .btn-grande { min-height: clamp(70px, 28vh, 220px); font-size: clamp(18px, 2.8vw, 40px); }
 }
+
+/* Fotos realistas (animales, transportes, comidas, cosas) */
+.tile.foto { overflow: hidden; }
+.tile .foto-img { width: 100%; height: 100%; object-fit: cover; border-radius: 24%; pointer-events: none; -webkit-user-select: none; user-select: none; }
+.globo.con-foto .foto-img { width: 74%; height: 62%; object-fit: cover; border-radius: 50%; border: calc(var(--w) * .035) solid #fff; background: #fff; box-shadow: 0 2px 0 rgba(0, 0, 0, .15); pointer-events: none; }

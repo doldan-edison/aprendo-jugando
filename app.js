@@ -1,6 +1,6 @@
 'use strict';
 /* Aprendo Jugando — números, colores y letras con voz, para chiquitos. */
-const VERSION = '8';
+const VERSION = '9';
 const $ = (s, r = document) => r.querySelector(s);
 const azar = a => a[Math.floor(Math.random() * a.length)];
 const mezclar = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -83,6 +83,7 @@ const CAT_ANIMALES = {
   intro: '¡Vamos a conocer los animales!'
 };
 CAT_ANIMALES.emoji = true;
+CAT_ANIMALES.fotos = true;
 CATS.animales = CAT_ANIMALES;
 
 CATS.transportes = {
@@ -96,7 +97,7 @@ CATS.transportes = {
     ['camión de bomberos', 'el', '🚒', 'apaga el fuego'], ['auto de policía', 'el', '🚓', 'nos cuida'], ['helicóptero', 'el', '🚁', 'hace taca, taca, taca'],
     ['tractor', 'el', '🚜', 'trabaja en el campo'], ['canoa', 'la', '🛶', 'se mueve con remos'], ['cohete', 'el', '🚀', 'viaja hasta la luna']
   ].map(([id, art, ej, hace]) => ({ id, habla: id, art, ej, hace })),
-  emoji: true,
+  emoji: true, fotos: true,
   el: it => it.art + ' ' + it.habla,
   ese: it => it.art === 'la' ? 'Esa es' : 'Ese es',
   pregunta: it => `¿Dónde está ${it.art} ${it.habla}?`,
@@ -119,7 +120,7 @@ CATS.comidas = {
     ['choclo', 'el', '🌽', 'tiene granitos amarillos'], ['arroz', 'el', '🍚', 'es blanquito'], ['pollo', 'el', '🍗', 'es muy rico'],
     ['pizza', 'la', '🍕', 'tiene queso derretido'], ['helado', 'el', '🍦', 'es frío y dulce'], ['torta', 'la', '🎂', 'es para los cumpleaños']
   ].map(([id, art, ej, hace]) => ({ id, habla: id, art, ej, hace })),
-  emoji: true,
+  emoji: true, fotos: true,
   el: it => it.art + ' ' + it.habla,
   ese: it => it.art === 'la' ? 'Esa es' : 'Ese es',
   pregunta: it => `¿Dónde está ${it.art} ${it.habla}?`,
@@ -141,7 +142,7 @@ CATS.cosas = {
     ['paraguas', 'el', '☂️', 'nos cubre de la lluvia'], ['mochila', 'la', '🎒', 'lleva las cosas'], ['cepillo de dientes', 'el', '🪥', 'limpia los dientes'],
     ['jabón', 'el', '🧼', 'hace espuma'], ['guitarra', 'la', '🎸', 'hace música'], ['tambor', 'el', '🥁', 'hace pum, pum'], ['campana', 'la', '🔔', 'hace din, don']
   ].map(([id, art, ej, hace]) => ({ id, habla: id, art, ej, hace })),
-  emoji: true,
+  emoji: true, fotos: true,
   el: it => it.art + ' ' + it.habla,
   ese: it => it.art === 'la' ? 'Esa es' : 'Ese es',
   pregunta: it => `¿Dónde está ${it.art} ${it.habla}?`,
@@ -353,10 +354,13 @@ const confeti = (() => {
 })();
 
 /* ---------- Fichas ---------- */
+// Fotos realistas (generadas en Google Flow): fotos/<tema>/<id sin acentos>.webp. Si una no carga, se ve el emoji.
+const fotoDe = (c, it) => `fotos/${c}/${it.id.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ /g, '-')}.webp`;
+const imgFoto = (c, it) => `<img class="foto-img" src="${fotoDe(c, it)}" alt="" draggable="false" onerror="this.style.display='none';this.nextSibling.style.display=''"><span style="display:none">${it.ej}</span>`;
 function ficha(c, it, fijo) {
   if (c === 'numeros') return `<div class="tile num${it.n > 9 ? ' dos' : ''}" style="--c:${PALETA[(it.n - 1) % 10]}"><span>${it.id}</span></div>`;
   if (c === 'colores') return `<div class="tile col"><div class="mancha${it.id === 'blanco' ? ' borde' : ''}" style="--c:${it.hex}"></div></div>`;
-  if (CATS[c].emoji) return `<div class="tile ani"><span>${it.ej}</span></div>`;
+  if (CATS[c].emoji) return CATS[c].fotos ? `<div class="tile ani foto">${imgFoto(c, it)}</div>` : `<div class="tile ani"><span>${it.ej}</span></div>`;
   if (c === 'formas') return `<div class="tile for">${formaSvg(it.id, fijo ? it.color : azar(PALETA))}</div>`;
   const i = CATS.letras.items.indexOf(it);
   return `<div class="tile let" style="--c:${PALETA[i % 10]}"><span>${it.id}</span></div>`;
@@ -606,7 +610,7 @@ function soltarGlobo(G, it, alto = 1.02) {
   const el = document.createElement('div');
   el.className = 'globo';
   if (G.c === 'colores') { el.style.setProperty('--g', it.hex); if (it.id === 'blanco') el.classList.add('blanco'); }
-  else { el.style.setProperty('--g', azar(COL_GLOBO)); if (G.c === 'formas') el.innerHTML = formaSvg(it.id, '#fff', 'rgba(0,0,0,.15)'); else el.textContent = CATS[G.c].emoji ? it.ej : it.id; if (G.c === 'numeros' && it.id.length > 1) el.classList.add('chico-txt'); }
+  else { el.style.setProperty('--g', azar(COL_GLOBO)); if (G.c === 'formas') el.innerHTML = formaSvg(it.id, '#fff', 'rgba(0,0,0,.15)'); else if (CATS[G.c].fotos) { el.innerHTML = imgFoto(G.c, it); el.classList.add('con-foto'); } else el.textContent = CATS[G.c].emoji ? it.ej : it.id; if (G.c === 'numeros' && it.id.length > 1) el.classList.add('chico-txt'); }
   const pos = document.createElement('div'); pos.className = 'gpos'; pos.appendChild(el); G.cielo.appendChild(pos);
   const w = el.offsetWidth, carriles = Math.max(2, Math.floor(W / (w * 1.15)));
   const ocupados = new Set(G.globos.filter(g => g.y > H - w * 2.2).map(g => g.carril));

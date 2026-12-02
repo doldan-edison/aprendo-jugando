@@ -7,7 +7,9 @@ const leer = f => fs.readFileSync(path.join(raiz, f), 'utf8'), escribir = (f, t)
 escribir('index.html', leer('index.html').replace(/\?v=\d+/g, '?v=' + v));
 escribir('app.js', leer('app.js').replace(/const VERSION = '\d+';/, `const VERSION = '${v}';`));
 const emojis = fs.readdirSync(path.join(raiz, 'emoji')).filter(f => f.endsWith('.svg')).map(f => 'emoji/' + f);
+const fotos = [];
+fs.readdirSync(path.join(raiz, 'fotos')).forEach(t => fs.readdirSync(path.join(raiz, 'fotos', t)).filter(f => f.endsWith('.webp')).forEach(f => fotos.push('fotos/' + t + '/' + f)));
 let sw = leer('sw.js').replace(/'aprendo-v\d+'/, `'aprendo-v${v}'`).replace(/\?v=\d+/g, '?v=' + v);
-sw = sw.replace(/\]\.concat\(\[[^\]]*\]\);/, '].concat(' + JSON.stringify(emojis) + ');');
+sw = sw.replace(/\]\.concat\(\[[^\]]*\]\);/, '].concat(' + JSON.stringify(emojis.concat(fotos)) + ');');
 escribir('sw.js', sw);
-console.log('versión', v, '·', emojis.length, 'emojis');
+console.log('versión', v, '·', emojis.length, 'emojis ·', fotos.length, 'fotos');
