@@ -1,6 +1,6 @@
 'use strict';
 /* Aprendo Jugando — números, colores y letras con voz, para chiquitos. */
-const VERSION = '5';
+const VERSION = '6';
 const $ = (s, r = document) => r.querySelector(s);
 const azar = a => a[Math.floor(Math.random() * a.length)];
 const mezclar = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -105,6 +105,29 @@ CATS.transportes = {
   intro: '¡Vamos a conocer los transportes!'
 };
 
+CATS.comidas = {
+  nombre: 'Comidas', color: '#e0a100', inicio: 3,
+  ico: '<span>🍎</span><span>🍌</span><span>🍞</span>',
+  // Primero las frutas de todos los días, después las comidas.
+  items: [
+    ['manzana', 'la', '🍎', 'es rica y crocante'], ['banana', 'la', '🍌', 'es amarilla y la pelamos'], ['naranja', 'la', '🍊', 'es jugosa'],
+    ['frutilla', 'la', '🍓', 'es roja y dulce'], ['sandía', 'la', '🍉', 'es grande y fresquita'], ['uva', 'la', '🍇', 'viene en racimos'],
+    ['piña', 'la', '🍍', 'tiene corona'], ['pera', 'la', '🍐', 'es dulce'], ['limón', 'el', '🍋', 'es muy ácido'],
+    ['mango', 'el', '🥭', 'es dulce y jugoso'], ['cereza', 'la', '🍒', 'es chiquitita y roja'], ['durazno', 'el', '🍑', 'es suavecito'],
+    ['pan', 'el', '🍞', 'se come en el desayuno'], ['leche', 'la', '🥛', 'nos hace crecer fuertes'], ['huevo', 'el', '🥚', 'lo pone la gallina'],
+    ['queso', 'el', '🧀', 'tiene agujeritos'], ['galletita', 'la', '🍪', 'es crocante'], ['zanahoria', 'la', '🥕', 'la come el conejo'],
+    ['choclo', 'el', '🌽', 'tiene granitos amarillos'], ['arroz', 'el', '🍚', 'es blanquito'], ['pollo', 'el', '🍗', 'es muy rico'],
+    ['pizza', 'la', '🍕', 'tiene queso derretido'], ['helado', 'el', '🍦', 'es frío y dulce'], ['torta', 'la', '🎂', 'es para los cumpleaños']
+  ].map(([id, art, ej, hace]) => ({ id, habla: id, art, ej, hace })),
+  emoji: true,
+  el: it => it.art + ' ' + it.habla,
+  ese: it => it.art === 'la' ? 'Esa es' : 'Ese es',
+  pregunta: it => `¿Dónde está ${it.art} ${it.habla}?`,
+  globo: it => `¡Tocá el globo con ${it.art} ${it.habla}!`,
+  nuevo: it => `¡Mirá! ¡Una comida nueva! ${may(it.art)} ${it.habla} ${it.hace}.`,
+  intro: '¡Vamos a conocer las frutas y las comidas!'
+};
+
 /* Formas: dibujadas en SVG (100×100). */
 const poli = (n, r, giro = -90, r2) => Array.from({ length: n * (r2 ? 2 : 1) }, (_, i) => {
   const rr = r2 && i % 2 ? r2 : r, a = (giro + i * 360 / (n * (r2 ? 2 : 1))) * Math.PI / 180;
@@ -157,10 +180,30 @@ const ELOGIOS = ['¡Muy bien!', '¡Excelente!', '¡Bravo!', '¡Genial!', '¡Eso 
 /* ---------- Guardado ---------- */
 const CLAVE = 'aprendo.v1';
 let S;
+/* Temas: al principio se ven pocos y se abre otro cada RONDAS_TEMA rondas ganadas. */
+const ORDEN_TEMAS = ['numeros', 'colores', 'animales', 'transportes', 'comidas', 'formas', 'letras'];
+const TEMAS_INICIO = 3, RONDAS_TEMA = 4;
+function prepararTemas() {
+  if (!Array.isArray(S.temas)) {
+    // También quien ya venía jugando arranca con pocos temas (el progreso de cada tema se conserva).
+    S.temas = ORDEN_TEMAS.slice(0, TEMAS_INICIO);
+    S.ultTema = S.rondas;
+  }
+  S.ocultos = S.ocultos || []; S.temasNuevos = S.temasNuevos || [];
+}
+const temasVisibles = () => { const v = Object.keys(CATS).filter(k => S.temas.includes(k) && !S.ocultos.includes(k)); return v.length ? v : ['numeros']; };
+function liberarTema() {
+  if (S.rondas - S.ultTema < RONDAS_TEMA) return null;
+  const k = ORDEN_TEMAS.find(k => !S.temas.includes(k) && !S.ocultos.includes(k));
+  if (!k) return null;
+  S.temas.push(k); S.temasNuevos.push(k); S.ultTema = S.rondas; guardar();
+  return k;
+}
 function cargar() {
   let d = null;
   try { d = JSON.parse(localStorage.getItem(CLAVE)); } catch (e) { }
   S = Object.assign({ nombre: '', voz: '', vel: 0.9, tono: 1.15, cats: {}, figus: [], rondas: 0 }, d || {});
+  prepararTemas();
 }
 function guardar() { try { localStorage.setItem(CLAVE, JSON.stringify(S)); } catch (e) { } }
 function catSt(c) { return S.cats[c] || (S.cats[c] = { abiertos: CATS[c].inicio, opc: 2, hist: [], items: {}, nuevo: null }); }
@@ -336,10 +379,10 @@ function rInicio() {
     <div class="barra"><button class="redondo" data-acc="album" aria-label="Mis premios">⭐${S.figus.length ? `<b class="cuenta">${S.figus.length}</b>` : ''}</button>
       <button class="redondo engranaje" id="engranaje" aria-label="Papás (mantener apretado)">⚙️</button></div>
     <h1 class="titulo">${'Aprendo Jugando'.split('').map((l, i) => l === ' ' ? ' ' : `<span style="color:${PALETA[i % 10]};animation-delay:${i * .12}s">${l}</span>`).join('')}</h1>
-    <div class="grandes cats" style="--n:${Object.keys(CATS).length}">${Object.entries(CATS).map(([k, C]) => `<button class="btn-grande" style="--c:${C.color}" data-acc="cat" data-c="${k}"><span class="ico">${C.ico}</span>${C.nombre}</button>`).join('')}</div>
+    <div class="grandes cats" style="--n:${Math.max(3, temasVisibles().length)}">${temasVisibles().map(k => { const C = CATS[k]; return `<button class="btn-grande${S.temasNuevos.includes(k) ? ' tema-nuevo' : ''}" style="--c:${C.color}" data-acc="cat" data-c="${k}"><span class="ico">${C.ico}</span>${C.nombre}</button>`; }).join('')}</div>
   </div>`);
   alTocar = (a, b) => {
-    if (a === 'cat') { sonido.toque(); pantallaCompleta(); ir({ p: 'menu', c: b.dataset.c }); }
+    if (a === 'cat') { sonido.toque(); S.temasNuevos = S.temasNuevos.filter(k => k !== b.dataset.c); guardar(); pantallaCompleta(); ir({ p: 'menu', c: b.dataset.c }); }
     if (a === 'album') { sonido.toque(); ir({ p: 'album' }); }
   };
   mantener($('#engranaje'), () => ir({ p: 'padres' }));
@@ -569,12 +612,14 @@ function celebrar(t, otraVez) {
   const i = libres.length ? azar(libres) : Math.floor(Math.random() * FIGUS.length);
   if (!S.figus.includes(i)) S.figus.push(i);
   S.rondas++; guardar();
+  const temaNuevo = liberarTema();
   const f = FIGUS[i];
   const ov = document.createElement('div'); ov.className = 'celebra';
   ov.innerHTML = `<div class="txt">¡Bravo!</div><div class="premio">${f.e}</div>
     <div class="fila"><button class="btn-grande" style="--c:#5aa51f" data-c="otra" aria-label="Otra vez">🔁</button><button class="btn-grande" style="--c:#1982c4" data-c="salir" aria-label="Volver">🏠</button></div>`;
   app.appendChild(ov); confeti(); sonido.fanfarria();
-  setTimeout(() => { if (vigente(t)) hablar(`¡Bravo${S.nombre ? ', ' + S.nombre : ''}! ¡Ganaste ${f.g === 'f' ? 'una' : 'un'} ${f.n}!`); }, 500);
+  setTimeout(() => { if (vigente(t)) hablar(`¡Bravo${S.nombre ? ', ' + S.nombre : ''}! ¡Ganaste ${f.g === 'f' ? 'una' : 'un'} ${f.n}!` + (temaNuevo ? ` ¡Y se abrió un juego nuevo: ${CATS[temaNuevo].nombre}!` : '')); }, 500);
+  if (temaNuevo) { const n = document.createElement('div'); n.className = 'aviso-tema'; n.innerHTML = `¡Juego nuevo! <span>${CATS[temaNuevo].ico}</span> ${CATS[temaNuevo].nombre}`; ov.insertBefore(n, ov.querySelector('.fila')); }
   ov.onclick = e => {
     const b = e.target.closest('[data-c]'); if (!b) return; sonido.toque();
     if (b.dataset.c === 'otra') otraVez(); else atras();
@@ -609,6 +654,9 @@ function rPadres() {
     <div class="caja"><h3>Bebé</h3>
       <label for="nom">Nombre (la voz lo felicita por su nombre)</label>
       <input type="text" id="nom" maxlength="20" value="${S.nombre.replace(/"/g, '&quot;')}" placeholder="Ej.: Mateo"></div>
+    <div class="caja"><h3>Temas</h3>
+      <p class="leyenda">Empieza con ${TEMAS_INICIO} temas y se abre otro cada ${RONDAS_TEMA} premios ganados (van ${S.rondas - S.ultTema} de ${RONDAS_TEMA}). Marcá o desmarcá para mostrar u ocultar.</p>
+      ${ORDEN_TEMAS.map(k => `<label class="tema"><input type="checkbox" data-tema="${k}"${temasVisibles().includes(k) ? ' checked' : ''}> ${CATS[k].nombre}${S.temas.includes(k) ? '' : ' <small>(todavía cerrado)</small>'}</label>`).join('')}</div>
     <div class="caja"><h3>Voz</h3>
       <label for="voz">Voz (elegí una de mujer; se elige sola si queda en automática)</label>
       <select id="voz"><option value="">Automática${vozActual() ? ' (' + vozActual().name + ')' : ''}</option>
@@ -628,6 +676,12 @@ function rPadres() {
       <button class="btn rojo" data-acc="borrar">Borrar todo el progreso</button>
       <p class="leyenda">Versión ${VERSION}</p></div>
   </div></div>`);
+  app.querySelectorAll('[data-tema]').forEach(ch => ch.onchange = () => {
+    const k = ch.dataset.tema;
+    if (ch.checked) { if (!S.temas.includes(k)) S.temas.push(k); S.ocultos = S.ocultos.filter(x => x !== k); }
+    else { if (!S.ocultos.includes(k)) S.ocultos.push(k); }
+    S.temasNuevos = S.temasNuevos.filter(x => x !== k); guardar();
+  });
   $('#nom').oninput = e => { S.nombre = e.target.value.trim(); guardar(); };
   $('#voz').onchange = e => { S.voz = e.target.value; guardar(); hablar(`Hola${S.nombre ? ' ' + S.nombre : ''}, ¡vamos a jugar!`); };
   $('#vel').onchange = e => { S.vel = +e.target.value; guardar(); hablar('¿Dónde está el tres?'); };
