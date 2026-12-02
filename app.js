@@ -1,6 +1,6 @@
 'use strict';
 /* Aprendo Jugando — números, colores y letras con voz, para chiquitos. */
-const VERSION = '9';
+const VERSION = '10';
 const $ = (s, r = document) => r.querySelector(s);
 const azar = a => a[Math.floor(Math.random() * a.length)];
 const mezclar = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -258,9 +258,25 @@ function elegirObjetivo(c, evitar) {
 const FEM = ['helena', 'laura', 'sabina', 'paulina', 'monica', 'mónica', 'elvira', 'dalia', 'elena', 'lucia', 'lucía', 'paloma', 'camila', 'salome', 'salomé', 'ximena', 'marisol', 'esperanza', 'soledad', 'penelope', 'penélope', 'mia', 'isabela', 'valentina', 'francisca', 'angelica', 'angélica', 'female', 'mujer', 'google español'];
 const MASC = ['pablo', 'raul', 'raúl', 'jorge', 'diego', 'alvaro', 'álvaro', 'enrique', 'juan', 'carlos', 'miguel', 'gerardo', 'tomas', 'tomás', 'andres', 'andrés', 'alonso', 'jose', 'josé', 'dario', 'darío', 'male', 'hombre', 'jarvis'];
 const SINTE = window.speechSynthesis;
-let voces = [], habId = 0;
-function cargarVoces() { if (SINTE) voces = SINTE.getVoices().filter(v => /^es/i.test(v.lang)); }
-if (SINTE) { cargarVoces(); SINTE.onvoiceschanged = cargarVoces; }
+let voces = [], todasVoces = 0, habId = 0, vozLista = false, vozError = '', vozDijo = 0;
+function cargarVoces() { if (!SINTE) return; const vs = SINTE.getVoices() || []; todasVoces = vs.length; voces = vs.filter(v => /^es/i.test(v.lang)); }
+if (SINTE) {
+  cargarVoces(); SINTE.onvoiceschanged = cargarVoces;
+  // Algunas tablets cargan las voces tarde y no avisan: se vuelve a mirar unas veces.
+  [500, 1500, 3000, 6000].forEach(ms => setTimeout(cargarVoces, ms));
+  // En Android la voz se puede quedar en pausa sola: se la despierta.
+  setInterval(() => { try { if (SINTE.paused) SINTE.resume(); } catch (e) { } }, 4000);
+}
+/* Chrome viejo de Android solo deja hablar si la primera frase sale justo de un toque:
+   en el primer toque (al soltar el dedo) se dice algo mudo y desde ahí ya puede hablar siempre. */
+function desbloquearVoz() {
+  if (!SINTE || vozLista) return;
+  vozLista = true; cargarVoces();
+  try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'es-ES'; SINTE.speak(u); } catch (e) { }
+  setTimeout(() => { const p = pendiente; pendiente = null; if (p && p.id === habId) { try { SINTE.cancel(); SINTE.speak(p.u); } catch (e) { } } }, 150);
+}
+let pendiente = null;
+['touchend', 'pointerup', 'mouseup', 'click', 'keydown'].forEach(ev => addEventListener(ev, desbloquearVoz, true));
 function puntaje(v) {
   const n = (v.name + ' ' + v.voiceURI).toLowerCase(); let p = 0;
   if (FEM.some(f => n.includes(f))) p += 10;
@@ -273,18 +289,29 @@ function vozActual() {
   if (S.voz) { const v = voces.find(v => v.voiceURI === S.voz); if (v) return v; }
   return voces.slice().sort((a, b) => puntaje(b) - puntaje(a))[0] || null;
 }
+function diagVoz() {
+  if (!SINTE) return '⚠️ Este navegador no tiene voz. Abrí el juego con Google Chrome actualizado.';
+  const v = vozActual();
+  return `Voces del equipo: ${todasVoces} · en español: ${voces.length}${v ? ' · usando: ' + v.name : ''}${vozDijo ? ' · ya habló ' + vozDijo + ' veces ✓' : ''}${vozError ? ' · último error: ' + vozError : ''}`;
+}
 /* Dice un texto; la promesa se cumple al terminar (si otra frase lo corta, no se cumple nunca). */
 function decir(txt) {
   return new Promise(fin => {
     const id = ++habId; let listo = false;
     const termina = () => { if (listo) return; listo = true; if (id === habId) fin(); };
     if (!SINTE) { setTimeout(termina, 400 + txt.length * 60); return; }
-    SINTE.cancel();
+    const ocupado = SINTE.speaking || SINTE.pending;
+    if (ocupado) SINTE.cancel();
     const u = new SpeechSynthesisUtterance(txt), v = vozActual();
     if (v) u.voice = v;
-    u.lang = v ? v.lang : 'es-ES'; u.rate = S.vel; u.pitch = S.tono;
-    u.onend = u.onerror = termina;
-    SINTE.speak(u);
+    u.lang = v ? v.lang : 'es-ES'; u.rate = S.vel; u.pitch = S.tono; u.volume = 1;
+    u.onstart = () => { vozDijo++; };
+    u.onend = termina;
+    u.onerror = e => { vozError = (e && e.error) || 'error'; termina(); };
+    // En Android, hablar justo después de cortar a veces no suena: se espera un ratito.
+    const dale = () => { if (id !== habId) return; try { if (SINTE.paused) SINTE.resume(); SINTE.speak(u); } catch (e) { vozError = String(e); termina(); } };
+    if (!vozLista) pendiente = { u, id }; // todavía no tocó la pantalla: se dice apenas la toque
+    else if (ocupado) setTimeout(dale, 120); else dale();
     setTimeout(termina, 2500 + txt.length * 110 / S.vel);
   });
 }
@@ -712,7 +739,8 @@ function rPadres() {
       <label for="voz">Voz (elegí una de mujer; se elige sola si queda en automática)</label>
       <select id="voz"><option value="">Automática${vozActual() ? ' (' + vozActual().name + ')' : ''}</option>
         ${voces.map(v => `<option value="${v.voiceURI.replace(/"/g, '&quot;')}"${v.voiceURI === S.voz ? ' selected' : ''}>${v.name} — ${v.lang}</option>`).join('')}</select>
-      ${voces.length ? '' : '<p>⚠️ Este equipo no tiene voces en español. En Android: Ajustes → Accesibilidad → Salida de texto a voz → Motor de Google → instalar datos de voz en Español.</p>'}
+      <p class="leyenda" id="diagvoz">${diagVoz()}</p>
+      ${voces.length ? '' : '<p>⚠️ Este equipo no tiene voces en español. En Android: Ajustes → Administración general (o Idioma y entrada) → Salida de texto a voz → elegir el <b>Motor de texto a voz de Google</b> → ⚙️ → Instalar datos de voz → Español. Si no aparece el motor de Google, instalá “Servicios de voz de Google” desde Play Store.</p>'}
       <label for="vel">Velocidad</label><input type="range" id="vel" min="0.6" max="1.2" step="0.05" value="${S.vel}">
       <label for="tono">Tono (más alto = más dulce)</label><input type="range" id="tono" min="0.8" max="1.6" step="0.05" value="${S.tono}">
       <button class="btn" data-acc="probar">🔊 Probar</button></div>
@@ -722,7 +750,10 @@ function rPadres() {
     <div class="caja"><p class="leyenda">Verde: ya lo sabe · Amarillo: aprendiendo · Rojo: le está costando · Gris: todavía no apareció.<br>
       Cuando acierta todo lo abierto (2 veces seguidas a la primera cada uno), se abre el siguiente solo. Si acierta casi siempre, aparecen más opciones a la vez; si se equivoca seguido, vuelven a ser menos.<br>
       Si ya sabe varios, subí "Abiertos" con el +.</p>
-      <p class="leyenda">Para que no pueda salir de la app: en Android activá <b>Fijar app</b> (Ajustes → Seguridad → Fijar apps) y fijala desde la vista de apps recientes.</p>
+      <p class="leyenda"><b>Para que no pueda salir con el botón de inicio</b> (una página web no lo puede bloquear sola): usá <b>Fijar ventanas</b> de Android.<br>
+      1) Ajustes → Pantalla de bloqueo y seguridad (o Seguridad / Biometría y seguridad) → Otros ajustes de seguridad → <b>Fijar ventanas</b> → activar (y activar “pedir PIN para soltar”).<br>
+      2) Abrí el juego, tocá el botón de apps recientes (el cuadradito o las rayitas) y tocá el <b>alfiler 📌</b> de la ventana del juego (en algunas, el ícono de arriba de la ventana → “Fijar esta app”).<br>
+      3) Para soltarla: mantener apretados <b>atrás</b> y <b>recientes</b> a la vez.</p>
       <button class="btn gris" data-acc="salir">🚪 Salir de la app</button>
       <button class="btn rojo" data-acc="borrar">Borrar todo el progreso</button>
       <p class="leyenda">Versión ${VERSION} · Dibujos de emojis: Twemoji (CC-BY 4.0)</p></div>
@@ -738,6 +769,7 @@ function rPadres() {
   $('#vel').onchange = e => { S.vel = +e.target.value; guardar(); hablar('¿Dónde está el tres?'); };
   $('#tono').onchange = e => { S.tono = +e.target.value; guardar(); hablar('¿Dónde está el tres?'); };
   alTocar = (a, b) => {
+    if (a === 'probar') setTimeout(() => { const d = $('#diagvoz'); if (d) d.innerHTML = diagVoz(); }, 2500);
     if (a === 'probar') hablar(`Hola${S.nombre ? ' ' + S.nombre : ''}. ¿Dónde está el rojo? ¡Muy bien!`);
     if (a === 'mas' || a === 'menos') {
       const c = b.dataset.c, cs = catSt(c);
