@@ -1,6 +1,6 @@
 'use strict';
 /* Aprendo Jugando — números, colores y letras con voz, para chiquitos. */
-const VERSION = '4';
+const VERSION = '5';
 const $ = (s, r = document) => r.querySelector(s);
 const azar = a => a[Math.floor(Math.random() * a.length)];
 const mezclar = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -82,7 +82,28 @@ const CAT_ANIMALES = {
   nuevo: it => `¡Mirá! ¡Un animal nuevo! ${may(it.art)} ${it.habla} ${it.hace}.`,
   intro: '¡Vamos a conocer los animales!'
 };
+CAT_ANIMALES.emoji = true;
 CATS.animales = CAT_ANIMALES;
+
+CATS.transportes = {
+  nombre: 'Transportes', color: '#1982c4', inicio: 3,
+  ico: '<span>🚗</span><span>🚌</span><span>✈️</span>',
+  // Primero los que ve todos los días, después los de los viajes y los especiales.
+  items: [
+    ['auto', 'el', '🚗', 'hace bip, bip'], ['colectivo', 'el', '🚌', 'lleva a mucha gente'], ['moto', 'la', '🏍️', 'hace brum, brum'],
+    ['bicicleta', 'la', '🚲', 'anda con pedales'], ['camión', 'el', '🚚', 'lleva cosas pesadas'], ['avión', 'el', '✈️', 'vuela alto en el cielo: fiuuu'],
+    ['barco', 'el', '🚢', 'navega por el agua: tuuu, tuuu'], ['tren', 'el', '🚂', 'hace chu, chu'], ['ambulancia', 'la', '🚑', 'lleva a los enfermos: iuuu, iuuu'],
+    ['camión de bomberos', 'el', '🚒', 'apaga el fuego'], ['auto de policía', 'el', '🚓', 'nos cuida'], ['helicóptero', 'el', '🚁', 'hace taca, taca, taca'],
+    ['tractor', 'el', '🚜', 'trabaja en el campo'], ['canoa', 'la', '🛶', 'se mueve con remos'], ['cohete', 'el', '🚀', 'viaja hasta la luna']
+  ].map(([id, art, ej, hace]) => ({ id, habla: id, art, ej, hace })),
+  emoji: true,
+  el: it => it.art + ' ' + it.habla,
+  ese: it => it.art === 'la' ? 'Esa es' : 'Ese es',
+  pregunta: it => `¿Dónde está ${it.art} ${it.habla}?`,
+  globo: it => `¡Tocá el globo con ${it.art} ${it.habla}!`,
+  nuevo: it => `¡Mirá! ¡Uno nuevo! ${may(it.art)} ${it.habla} ${it.hace}.`,
+  intro: '¡Vamos a conocer los transportes!'
+};
 
 /* Formas: dibujadas en SVG (100×100). */
 const poli = (n, r, giro = -90, r2) => Array.from({ length: n * (r2 ? 2 : 1) }, (_, i) => {
@@ -281,7 +302,7 @@ const confeti = (() => {
 function ficha(c, it, fijo) {
   if (c === 'numeros') return `<div class="tile num${it.n > 9 ? ' dos' : ''}" style="--c:${PALETA[(it.n - 1) % 10]}"><span>${it.id}</span></div>`;
   if (c === 'colores') return `<div class="tile col"><div class="mancha${it.id === 'blanco' ? ' borde' : ''}" style="--c:${it.hex}"></div></div>`;
-  if (c === 'animales') return `<div class="tile ani"><span>${it.ej}</span></div>`;
+  if (CATS[c].emoji) return `<div class="tile ani"><span>${it.ej}</span></div>`;
   if (c === 'formas') return `<div class="tile for">${formaSvg(it.id, fijo ? it.color : azar(PALETA))}</div>`;
   const i = CATS.letras.items.indexOf(it);
   return `<div class="tile let" style="--c:${PALETA[i % 10]}"><span>${it.id}</span></div>`;
@@ -356,7 +377,7 @@ function verItem(c, i) {
   let extra = '';
   if (c === 'numeros') extra = `<div class="extra${it.n > 10 ? ' chico' : ''}">${Array.from({ length: it.n }, (_, k) => `<span class="o">${OBJ_CONTAR[(it.n - 1) % 10]}${it.n <= 10 ? `<b>${k + 1}</b>` : ''}</span>`).join('')}</div>`;
   if (c === 'colores') extra = `<div class="emoji">${it.ej}</div><div class="palabra" style="color:${it.id === 'blanco' ? '#999' : it.hex}">${it.id}</div>`;
-  if (c === 'animales') extra = `<div class="palabra">${it.habla}</div>`;
+  if (CATS[c].emoji) extra = `<div class="palabra">${it.habla}</div>`;
   if (c === 'formas') extra = `<div class="emoji">${it.ej}</div><div class="palabra">${it.habla}</div>`;
   if (c === 'letras') extra = `<div class="emoji">${it.ej}</div><div class="palabra"><em>${it.pal.charAt(0).toUpperCase()}</em>${it.pal.slice(1)}</div>`;
   ov.innerHTML = `<button class="redondo cerrar" data-z="cerrar">✖️</button>
@@ -387,7 +408,7 @@ async function presentar(c, it, ov, z) {
     await decir(`${may(it.id)}. ¡${may(it.id)} ${it.como}!`);
   } else if (c === 'formas') {
     await decir(`${may(it.art)} ${it.habla}. ¡${may(it.art)} ${it.habla} ${it.como}!`);
-  } else if (c === 'animales') {
+  } else if (CATS[c].emoji) {
     await decir(`${may(it.art)} ${it.habla}. ¡${may(it.art)} ${it.habla} ${it.hace}!`);
   } else {
     await decir(`La ${it.habla}. ${may(it.habla)}, de ${it.pal}.`);
@@ -493,7 +514,7 @@ function soltarGlobo(G, it, alto = 1.02) {
   const el = document.createElement('div');
   el.className = 'globo';
   if (G.c === 'colores') { el.style.setProperty('--g', it.hex); if (it.id === 'blanco') el.classList.add('blanco'); }
-  else { el.style.setProperty('--g', azar(COL_GLOBO)); if (G.c === 'formas') el.innerHTML = formaSvg(it.id, '#fff', 'rgba(0,0,0,.15)'); else el.textContent = G.c === 'animales' ? it.ej : it.id; if (G.c === 'numeros' && it.id.length > 1) el.classList.add('chico-txt'); }
+  else { el.style.setProperty('--g', azar(COL_GLOBO)); if (G.c === 'formas') el.innerHTML = formaSvg(it.id, '#fff', 'rgba(0,0,0,.15)'); else el.textContent = CATS[G.c].emoji ? it.ej : it.id; if (G.c === 'numeros' && it.id.length > 1) el.classList.add('chico-txt'); }
   G.cielo.appendChild(el);
   const w = el.offsetWidth, carriles = Math.max(2, Math.floor(W / (w * 1.15)));
   const ocupados = new Set(G.globos.filter(g => g.y > H - w * 2.2).map(g => g.carril));
@@ -598,7 +619,7 @@ function rPadres() {
       <button class="btn" data-acc="probar">🔊 Probar</button></div>
     ${Object.entries(CATS).map(([c, C]) => { const cs = catSt(c); return `<div class="caja"><h3>${C.nombre}</h3>
       <div class="nivel">Abiertos: <button class="btn gris" data-acc="menos" data-c="${c}">−</button><b>${cs.abiertos}</b><button class="btn" data-acc="mas" data-c="${c}">+</button> <span>· opciones en pantalla: ${Math.min(cs.opc, cs.abiertos)}</span></div>
-      <div class="chips">${C.items.map((it, i) => { const st = itemSt(c, it.id); return `<span class="chip ${estado(c, it, i)}"><b>${c === 'colores' ? `<span style="color:${it.hex === '#ffffff' ? '#aaa' : it.hex}">●</span>` : c === 'animales' ? it.ej : c === 'formas' ? formaSvg(it.id, it.color) : it.id}</b>${st.ok}✓ ${st.mal}✗</span>`; }).join('')}</div></div>`; }).join('')}
+      <div class="chips">${C.items.map((it, i) => { const st = itemSt(c, it.id); return `<span class="chip ${estado(c, it, i)}"><b>${c === 'colores' ? `<span style="color:${it.hex === '#ffffff' ? '#aaa' : it.hex}">●</span>` : C.emoji ? it.ej : c === 'formas' ? formaSvg(it.id, it.color) : it.id}</b>${st.ok}✓ ${st.mal}✗</span>`; }).join('')}</div></div>`; }).join('')}
     <div class="caja"><p class="leyenda">Verde: ya lo sabe · Amarillo: aprendiendo · Rojo: le está costando · Gris: todavía no apareció.<br>
       Cuando acierta todo lo abierto (3 de 4 veces seguidas cada uno), se abre el siguiente solo. Si acierta casi siempre, aparecen más opciones a la vez; si se equivoca seguido, vuelven a ser menos.<br>
       Si ya sabe varios, subí "Abiertos" con el +.</p>
