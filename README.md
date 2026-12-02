@@ -1,0 +1,13 @@
+# Aprendo Jugando
+
+Juego para chiquitos de 2 años en adelante: números, colores y letras con voz de mujer.
+
+- **Conocer**: toca cada ficha y la voz la nombra (los números se cuentan uno por uno).
+- **Buscar**: "¿Dónde está el tres?", con 2 a 4 opciones.
+- **Globos**: revienta el globo que pide la voz.
+
+La dificultad sube sola: cuando acierta todo lo abierto se abre el siguiente número, color o letra, y si acierta casi siempre aparecen más opciones. Cada ronda de 5 aciertos gana una figurita.
+
+Panel de papás: mantener apretado el engranaje 1,5 s (nombre del bebé, voz, velocidad, progreso, salir).
+
+Es una página web instalable (PWA): abrila en Chrome del celular → menú ⋮ → "Agregar a pantalla principal" / "Instalar app". Funciona sin internet una vez instalada.

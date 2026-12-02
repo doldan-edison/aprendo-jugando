@@ -1,0 +1,581 @@
+'use strict';
+/* Aprendo Jugando — números, colores y letras con voz, para chiquitos. */
+const VERSION = '1';
+const $ = (s, r = document) => r.querySelector(s);
+const azar = a => a[Math.floor(Math.random() * a.length)];
+const mezclar = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const espera = ms => new Promise(r => setTimeout(r, ms));
+const may = s => s.charAt(0).toUpperCase() + s.slice(1);
+const suma = a => a.reduce((x, y) => x + y, 0);
+const RONDA = 5;
+
+const NUMS = ['cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve', 'veinte'];
+const PALETA = ['#ff595e', '#ff924c', '#e0a100', '#5aa51f', '#2a9d8f', '#1982c4', '#4361ee', '#7b2cbf', '#c9184a', '#f72585'];
+const OBJ_CONTAR = ['🍎', '⭐', '🎈', '🐤', '🍓', '🌸', '🚗', '🐟', '🍪', '⚽'];
+
+const CATS = {
+  numeros: {
+    nombre: 'Números', color: '#ff924c', inicio: 3, ese: 'Ese es',
+    ico: '<span class="d" style="color:#ff595e">1</span><span class="d" style="color:#1982c4">2</span><span class="d" style="color:#5aa51f">3</span>',
+    items: NUMS.slice(1).map((h, i) => ({ id: String(i + 1), habla: h, n: i + 1 })),
+    el: it => 'el ' + it.habla,
+    pregunta: it => `¿Dónde está el ${it.habla}?`,
+    globo: it => `¡Tocá el globo con el ${it.habla}!`,
+    nuevo: it => `¡Mirá! ¡Un número nuevo! Este es el ${it.habla}.`,
+    intro: '¡Vamos a conocer los números!'
+  },
+  colores: {
+    nombre: 'Colores', color: '#7b2cbf', inicio: 3, ese: 'Ese es',
+    ico: '<span class="p" style="background:#e53935"></span><span class="p" style="background:#fdd835"></span><span class="p" style="background:#1e5bd8"></span>',
+    items: [
+      ['rojo', '#e53935', '🍎', 'como la manzana'], ['azul', '#1e5bd8', '🌊', 'como el mar'],
+      ['amarillo', '#fdd835', '🌞', 'como el sol'], ['verde', '#43a047', '🐸', 'como la ranita'],
+      ['naranja', '#fb8c00', '🍊', 'como la naranja'], ['rosado', '#f48fb1', '🐷', 'como el chanchito'],
+      ['morado', '#8e24aa', '🍇', 'como las uvas'], ['blanco', '#ffffff', '☁️', 'como la nube'],
+      ['negro', '#212121', '🐜', 'como la hormiguita'], ['marrón', '#795548', '🐻', 'como el osito'],
+      ['celeste', '#4fc3f7', '💧', 'como la gotita de agua'], ['gris', '#9e9e9e', '🐘', 'como el elefante']
+    ].map(([id, hex, ej, como]) => ({ id, habla: id, hex, ej, como })),
+    el: it => 'el ' + it.id,
+    pregunta: it => `¿Dónde está el ${it.id}?`,
+    globo: it => `¡Tocá el globo ${it.id}!`,
+    nuevo: it => `¡Mirá! ¡Un color nuevo! Este es el ${it.id}.`,
+    intro: '¡Vamos a conocer los colores!'
+  },
+  letras: {
+    nombre: 'Letras', color: '#2a9d8f', inicio: 3, ese: 'Esa es',
+    ico: '<span class="d" style="color:#ff595e">A</span><span class="d" style="color:#7b2cbf">B</span><span class="d" style="color:#ff924c">C</span>',
+    items: [
+      ['A', 'a', 'abeja', '🐝'], ['E', 'e', 'elefante', '🐘'], ['I', 'i', 'iguana', '🦎'], ['O', 'o', 'oso', '🐻'], ['U', 'u', 'uva', '🍇'],
+      ['M', 'eme', 'mamá', '👩'], ['P', 'pe', 'papá', '👨'], ['S', 'ese', 'sol', '☀️'], ['L', 'ele', 'luna', '🌙'], ['T', 'te', 'tortuga', '🐢'],
+      ['B', 'be', 'ballena', '🐳'], ['C', 'ce', 'casa', '🏠'], ['D', 'de', 'dinosaurio', '🦕'], ['F', 'efe', 'flor', '🌸'], ['G', 'ge', 'gato', '🐱'],
+      ['N', 'ene', 'nube', '☁️'], ['R', 'erre', 'ratón', '🐭'], ['V', 'uve', 'vaca', '🐮'], ['J', 'jota', 'jirafa', '🦒'], ['H', 'hache', 'helado', '🍦'],
+      ['K', 'ka', 'koala', '🐨'], ['Ñ', 'eñe', 'ñandú', '🐦'], ['Q', 'cu', 'queso', '🧀'], ['Y', 'ye', 'yoyó', '🪀'], ['Z', 'zeta', 'zapato', '👟'],
+      ['W', 'uve doble', 'wafle', '🧇'], ['X', 'equis', 'xilófono', '🎹']
+    ].map(([id, habla, pal, ej]) => ({ id, habla, pal, ej })),
+    el: it => 'la ' + it.habla,
+    pregunta: it => `¿Dónde está la ${it.habla}?`,
+    globo: it => `¡Tocá el globo con la ${it.habla}!`,
+    nuevo: it => `¡Mirá! ¡Una letra nueva! Esta es la ${it.habla}, de ${it.pal}.`,
+    intro: '¡Vamos a conocer las letras!'
+  }
+};
+
+const FIGUS = [
+  ['🐶', 'perrito', 'm'], ['🐱', 'gatito', 'm'], ['🐰', 'conejo', 'm'], ['🦁', 'león', 'm'], ['🐯', 'tigre', 'm'], ['🐻', 'oso', 'm'],
+  ['🐼', 'panda', 'm'], ['🐨', 'koala', 'm'], ['🐸', 'ranita', 'f'], ['🐵', 'monito', 'm'], ['🐔', 'gallina', 'f'], ['🐧', 'pingüino', 'm'],
+  ['🐤', 'pollito', 'm'], ['🦆', 'pato', 'm'], ['🦉', 'búho', 'm'], ['🐴', 'caballo', 'm'], ['🦄', 'unicornio', 'm'], ['🐝', 'abejita', 'f'],
+  ['🦋', 'mariposa', 'f'], ['🐢', 'tortuga', 'f'], ['🐙', 'pulpo', 'm'], ['🐬', 'delfín', 'm'], ['🐳', 'ballena', 'f'], ['🦒', 'jirafa', 'f'],
+  ['🐘', 'elefante', 'm'], ['🦓', 'cebra', 'f'], ['🐮', 'vaquita', 'f'], ['🐷', 'chanchito', 'm'], ['🐑', 'ovejita', 'f'], ['🦊', 'zorro', 'm'],
+  ['🐊', 'cocodrilo', 'm'], ['🦖', 'dinosaurio', 'm'], ['🦜', 'loro', 'm'], ['🐞', 'vaquita de San Antonio', 'f'], ['🦀', 'cangrejo', 'm'], ['🐿️', 'ardilla', 'f']
+].map(([e, n, g]) => ({ e, n, g }));
+const ELOGIOS = ['¡Muy bien!', '¡Excelente!', '¡Bravo!', '¡Genial!', '¡Eso es!', '¡Qué inteligente!', '¡Perfecto!', '¡Lo lograste!', '¡Súper!', '¡Sí, señor!'];
+
+/* ---------- Guardado ---------- */
+const CLAVE = 'aprendo.v1';
+let S;
+function cargar() {
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(CLAVE)); } catch (e) { }
+  S = Object.assign({ nombre: '', voz: '', vel: 0.9, tono: 1.15, cats: {}, figus: [], rondas: 0 }, d || {});
+}
+function guardar() { try { localStorage.setItem(CLAVE, JSON.stringify(S)); } catch (e) { } }
+function catSt(c) { return S.cats[c] || (S.cats[c] = { abiertos: CATS[c].inicio, opc: 2, hist: [], items: {}, nuevo: null }); }
+function itemSt(c, id) { const cs = catSt(c); return cs.items[id] || (cs.items[id] = { ok: 0, mal: 0, h: [] }); }
+function dominado(st) { const h = st.h.slice(-4); return h.length >= 3 && suma(h) >= 3 && h[h.length - 1] === 1; }
+
+/* Registra una respuesta y hace avanzar la dificultad. */
+function registrar(c, id, ok) {
+  const cs = catSt(c), st = itemSt(c, id), C = CATS[c];
+  st.h.push(ok ? 1 : 0); if (st.h.length > 8) st.h.shift();
+  ok ? st.ok++ : st.mal++;
+  cs.hist.push(ok ? 1 : 0); if (cs.hist.length > 10) cs.hist.shift();
+  const tope = Math.min(4, cs.abiertos);
+  if (cs.hist.length >= 8 && suma(cs.hist.slice(-8)) >= 7 && cs.opc < tope) { cs.opc++; cs.hist = []; }
+  else if (cs.hist.length >= 6 && suma(cs.hist.slice(-6)) <= 3 && cs.opc > 2) { cs.opc--; cs.hist = []; }
+  if (cs.abiertos < C.items.length && C.items.slice(0, cs.abiertos).every(it => dominado(itemSt(c, it.id)))) {
+    cs.abiertos++;
+    cs.nuevo = C.items[cs.abiertos - 1].id;
+  }
+  guardar();
+}
+
+/* Elige qué preguntar: más seguido lo nuevo y lo que le cuesta. */
+function elegirObjetivo(c, evitar) {
+  const cs = catSt(c), its = CATS[c].items.slice(0, cs.abiertos);
+  const pool = its.length > 1 ? its.filter(x => x.id !== evitar) : its;
+  const pesos = pool.map(it => {
+    const st = itemSt(c, it.id); let w = 1;
+    if (!dominado(st)) w += 3;
+    w += 2 * st.h.slice(-4).filter(x => !x).length;
+    if (it === its[its.length - 1] && !dominado(st)) w += 2;
+    return w;
+  });
+  let r = Math.random() * suma(pesos);
+  for (let i = 0; i < pool.length; i++) { r -= pesos[i]; if (r <= 0) return pool[i]; }
+  return pool[pool.length - 1];
+}
+
+/* ---------- Voz ---------- */
+const FEM = ['helena', 'laura', 'sabina', 'paulina', 'monica', 'mónica', 'elvira', 'dalia', 'elena', 'lucia', 'lucía', 'paloma', 'camila', 'salome', 'salomé', 'ximena', 'marisol', 'esperanza', 'soledad', 'penelope', 'penélope', 'mia', 'isabela', 'valentina', 'francisca', 'angelica', 'angélica', 'female', 'mujer', 'google español'];
+const MASC = ['pablo', 'raul', 'raúl', 'jorge', 'diego', 'alvaro', 'álvaro', 'enrique', 'juan', 'carlos', 'miguel', 'gerardo', 'tomas', 'tomás', 'andres', 'andrés', 'alonso', 'jose', 'josé', 'dario', 'darío', 'male', 'hombre', 'jarvis'];
+const SINTE = window.speechSynthesis;
+let voces = [], habId = 0;
+function cargarVoces() { if (SINTE) voces = SINTE.getVoices().filter(v => /^es/i.test(v.lang)); }
+if (SINTE) { cargarVoces(); SINTE.onvoiceschanged = cargarVoces; }
+function puntaje(v) {
+  const n = (v.name + ' ' + v.voiceURI).toLowerCase(); let p = 0;
+  if (FEM.some(f => n.includes(f))) p += 10;
+  if (MASC.some(m => n.includes(m))) p -= 20;
+  if (/es[-_](us|mx|419|ar|co|cl|py|uy|pe)/i.test(v.lang)) p += 3;
+  if (/natural|neural|online|google/i.test(n)) p += 2;
+  return p;
+}
+function vozActual() {
+  if (S.voz) { const v = voces.find(v => v.voiceURI === S.voz); if (v) return v; }
+  return voces.slice().sort((a, b) => puntaje(b) - puntaje(a))[0] || null;
+}
+/* Dice un texto; la promesa se cumple al terminar (si otra frase lo corta, no se cumple nunca). */
+function decir(txt) {
+  return new Promise(fin => {
+    const id = ++habId; let listo = false;
+    const termina = () => { if (listo) return; listo = true; if (id === habId) fin(); };
+    if (!SINTE) { setTimeout(termina, 400 + txt.length * 60); return; }
+    SINTE.cancel();
+    const u = new SpeechSynthesisUtterance(txt), v = vozActual();
+    if (v) u.voice = v;
+    u.lang = v ? v.lang : 'es-ES'; u.rate = S.vel; u.pitch = S.tono;
+    u.onend = u.onerror = termina;
+    SINTE.speak(u);
+    setTimeout(termina, 2500 + txt.length * 110 / S.vel);
+  });
+}
+const hablar = txt => { decir(txt); };
+function callar() { habId++; if (SINTE) SINTE.cancel(); }
+
+/* ---------- Sonidos ---------- */
+const sonido = (() => {
+  let ctx;
+  const ac = () => {
+    if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; ctx = new A(); }
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  };
+  function nota(f, t0, dur, tipo = 'sine', vol = .18, f2) {
+    const c = ac(); if (!c) return;
+    const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + t0;
+    o.type = tipo; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + .05);
+  }
+  return {
+    despertar: ac,
+    acierto() { [784, 988, 1319].forEach((f, i) => nota(f, i * .08, .35, 'triangle', .16)); },
+    error() { nota(330, 0, .25, 'sine', .1, 220); },
+    toque() { nota(700, 0, .08, 'sine', .07); },
+    pop() { nota(900, 0, .12, 'square', .07, 200); nota(1600, .02, .1, 'triangle', .08); },
+    fanfarria() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => nota(f, i * .12, .45, 'triangle', .15)); }
+  };
+})();
+
+/* ---------- Efectos ---------- */
+function chispas(el, n = 8) {
+  const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  for (let i = 0; i < n; i++) {
+    const s = document.createElement('span'), a = (i / n) * Math.PI * 2, d = 70 + Math.random() * 60;
+    s.className = 'chispa'; s.textContent = azar(['✨', '⭐', '💛', '🌟']);
+    s.style.left = cx + 'px'; s.style.top = cy + 'px';
+    s.style.setProperty('--dx', Math.cos(a) * d + 'px'); s.style.setProperty('--dy', Math.sin(a) * d + 'px');
+    document.body.appendChild(s); setTimeout(() => s.remove(), 950);
+  }
+}
+const confeti = (() => {
+  const cv = $('#confeti'), cx = cv.getContext('2d'); let ps = [], corriendo = false, antes = 0;
+  function paso(ahora) {
+    const k = Math.min(20, (ahora - antes) / 16.7); antes = ahora;
+    cx.clearRect(0, 0, cv.width, cv.height);
+    ps.forEach(p => { p.vy += .25 * k; p.x += p.vx * k; p.y += p.vy * k; p.r += p.vr * k; cx.save(); cx.translate(p.x, p.y); cx.rotate(p.r); cx.fillStyle = p.c; cx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); cx.restore(); });
+    ps = ps.filter(p => p.y < cv.height + 30 && ahora - p.t < 5000);
+    if (ps.length) requestAnimationFrame(paso); else { corriendo = false; cx.clearRect(0, 0, cv.width, cv.height); }
+  }
+  return (n = 140) => {
+    const k = devicePixelRatio || 1; cv.width = innerWidth * k; cv.height = innerHeight * k;
+    for (let i = 0; i < n; i++) ps.push({ x: cv.width * Math.random(), y: -20 - Math.random() * cv.height * .5, vx: (Math.random() - .5) * 6 * k, vy: Math.random() * 4 * k, r: 0, vr: (Math.random() - .5) * .3, s: (8 + Math.random() * 10) * k, c: azar(PALETA), t: performance.now() });
+    if (!corriendo) { corriendo = true; antes = performance.now(); requestAnimationFrame(paso); }
+  };
+})();
+
+/* ---------- Fichas ---------- */
+function ficha(c, it) {
+  if (c === 'numeros') return `<div class="tile num${it.n > 9 ? ' dos' : ''}" style="--c:${PALETA[(it.n - 1) % 10]}"><span>${it.id}</span></div>`;
+  if (c === 'colores') return `<div class="tile col"><div class="mancha${it.id === 'blanco' ? ' borde' : ''}" style="--c:${it.hex}"></div></div>`;
+  const i = CATS.letras.items.indexOf(it);
+  return `<div class="tile let" style="--c:${PALETA[i % 10]}"><span>${it.id}</span></div>`;
+}
+
+/* ---------- Pantallas y navegación ---------- */
+const app = $('#app');
+let tok = 0, pila = [], alTocar = null;
+const vigente = t => t === tok;
+function mostrar(html) { tok++; callar(); alTocar = null; app.innerHTML = html; return tok; }
+function ir(ruta) { pila.push(ruta); dibujar(ruta); }
+function atras() { if (pila.length > 1) { pila.pop(); dibujar(pila[pila.length - 1]); } else dibujar(pila[0]); }
+function dibujar(r) {
+  ({ inicio: rInicio, menu: rMenu, conocer: rConocer, buscar: rBuscar, globos: rGlobos, album: rAlbum, padres: rPadres })[r.p](r.c);
+}
+const barra = (centro = '', der = '<span class="redondo vacio"></span>') =>
+  `<div class="barra"><button class="redondo" data-acc="atras" aria-label="Atrás">⬅️</button>${centro}${der}</div>`;
+
+app.addEventListener('click', e => {
+  const b = e.target.closest('[data-acc]'); if (!b) return;
+  sonido.despertar();
+  const a = b.dataset.acc;
+  if (a === 'atras') { sonido.toque(); atras(); return; }
+  if (alTocar) alTocar(a, b, e);
+});
+
+/* --- Inicio --- */
+function rInicio() {
+  const t = mostrar(`<div class="pantalla">
+    <div class="barra"><button class="redondo" data-acc="album" aria-label="Mis premios">⭐${S.figus.length ? `<b class="cuenta">${S.figus.length}</b>` : ''}</button>
+      <button class="redondo engranaje" id="engranaje" aria-label="Papás (mantener apretado)">⚙️</button></div>
+    <h1 class="titulo">${'Aprendo Jugando'.split('').map((l, i) => l === ' ' ? ' ' : `<span style="color:${PALETA[i % 10]};animation-delay:${i * .12}s">${l}</span>`).join('')}</h1>
+    <div class="grandes">${Object.entries(CATS).map(([k, C]) => `<button class="btn-grande" style="--c:${C.color}" data-acc="cat" data-c="${k}"><span class="ico">${C.ico}</span>${C.nombre}</button>`).join('')}</div>
+  </div>`);
+  alTocar = (a, b) => {
+    if (a === 'cat') { sonido.toque(); pantallaCompleta(); ir({ p: 'menu', c: b.dataset.c }); }
+    if (a === 'album') { sonido.toque(); ir({ p: 'album' }); }
+  };
+  mantener($('#engranaje'), () => ir({ p: 'padres' }));
+}
+
+/* --- Menú de una categoría --- */
+function rMenu(c) {
+  const C = CATS[c];
+  mostrar(`<div class="pantalla">${barra(`<div class="sub">${C.nombre}</div>`)}
+    <div class="grandes">
+      <button class="btn-grande" style="--c:#ff924c" data-acc="conocer"><span class="ico">👀</span>Conocer</button>
+      <button class="btn-grande" style="--c:#1982c4" data-acc="buscar"><span class="ico">🔍</span>Buscar</button>
+      <button class="btn-grande" style="--c:#f72585" data-acc="globos"><span class="ico">🎈</span>Globos</button>
+    </div></div>`);
+  hablar(C.nombre);
+  alTocar = a => { sonido.toque(); ir({ p: a, c }); };
+}
+
+/* --- Conocer --- */
+function rConocer(c) {
+  const C = CATS[c], cs = catSt(c);
+  const t = mostrar(`<div class="pantalla">${barra(`<div class="sub">${C.nombre}</div>`)}
+    <div class="galeria">${C.items.map((it, i) => `<button class="celda${i < cs.abiertos ? '' : ' bloq'}" data-acc="ver" data-i="${i}">${ficha(c, it)}</button>`).join('')}</div></div>`);
+  hablar(C.intro);
+  alTocar = (a, b) => {
+    const i = +b.dataset.i;
+    if (a === 'ver') { if (i < cs.abiertos) verItem(c, i); else { sonido.error(); hablar('¡Ese todavía es una sorpresa! Jugá a buscar para descubrirlo.'); } }
+  };
+}
+let zoomTok = 0;
+function verItem(c, i) {
+  const C = CATS[c], cs = catSt(c), it = C.items[i], z = ++zoomTok;
+  $('.zoom')?.remove();
+  const ov = document.createElement('div'); ov.className = 'zoom';
+  let extra = '';
+  if (c === 'numeros') extra = `<div class="extra${it.n > 10 ? ' chico' : ''}">${Array.from({ length: it.n }, (_, k) => `<span class="o">${OBJ_CONTAR[(it.n - 1) % 10]}${it.n <= 10 ? `<b>${k + 1}</b>` : ''}</span>`).join('')}</div>`;
+  if (c === 'colores') extra = `<div class="emoji">${it.ej}</div><div class="palabra" style="color:${it.id === 'blanco' ? '#999' : it.hex}">${it.id}</div>`;
+  if (c === 'letras') extra = `<div class="emoji">${it.ej}</div><div class="palabra"><em>${it.pal.charAt(0).toUpperCase()}</em>${it.pal.slice(1)}</div>`;
+  ov.innerHTML = `<button class="redondo cerrar" data-z="cerrar">✖️</button>
+    ${i > 0 ? '<button class="redondo flecha izq" data-z="ant">◀️</button>' : ''}
+    ${i < cs.abiertos - 1 ? '<button class="redondo flecha der" data-z="sig">▶️</button>' : ''}
+    <button data-z="otra" class="grande">${ficha(c, it)}</button>${extra}`;
+  app.appendChild(ov);
+  ov.onclick = e => {
+    const b = e.target.closest('[data-z]'), a = b ? b.dataset.z : 'cerrar';
+    sonido.toque();
+    if (a === 'ant') verItem(c, i - 1);
+    else if (a === 'sig') verItem(c, i + 1);
+    else if (a === 'otra') verItem(c, i);
+    else { zoomTok++; callar(); ov.remove(); }
+  };
+  presentar(c, it, ov, z);
+}
+async function presentar(c, it, ov, z) {
+  const sigue = () => z === zoomTok;
+  if (c === 'numeros') {
+    const os = ov.querySelectorAll('.extra .o');
+    await decir(it.habla); if (!sigue()) return;
+    if (it.n <= 10) {
+      for (let k = 0; k < it.n; k++) { os[k].classList.add('ve'); sonido.toque(); await decir(NUMS[k + 1]); if (!sigue()) return; }
+      await decir(`¡${may(it.habla)}!`);
+    } else os.forEach(o => o.classList.add('ve'));
+  } else if (c === 'colores') {
+    await decir(`${may(it.id)}. ¡${may(it.id)} ${it.como}!`);
+  } else {
+    await decir(`La ${it.habla}. ${may(it.habla)}, de ${it.pal}.`);
+  }
+}
+
+/* --- Presentar algo recién desbloqueado --- */
+async function mostrarNuevo(c, t) {
+  const cs = catSt(c), C = CATS[c], it = C.items.find(x => x.id === cs.nuevo);
+  cs.nuevo = null; guardar(); if (!it) return;
+  const ov = document.createElement('div'); ov.className = 'zoom nuevo';
+  ov.innerHTML = `<div class="cartel">¡Nuevo!</div>${ficha(c, it)}`;
+  app.appendChild(ov); sonido.fanfarria(); confeti(70);
+  await decir(C.nuevo(it)); if (!vigente(t)) return;
+  await espera(300); ov.remove();
+}
+
+/* --- Buscar --- */
+function rBuscar(c) {
+  const C = CATS[c];
+  const t = mostrar(`<div class="pantalla">${barra(`<div class="progreso">${'<i></i>'.repeat(RONDA)}</div>`, '<button class="redondo" data-acc="repetir" aria-label="Repetir">🔊</button>')}
+    <div class="opciones" id="ops"></div></div>`);
+  const J = { c, t, aciertos: 0, obj: null, ops: [], errores: 0, contado: false, bloqueo: true, ultimo: null };
+  alTocar = (a, b) => {
+    if (a === 'repetir') { if (J.obj) hablar(C.pregunta(J.obj)); }
+    if (a === 'op') tocarOp(J, +b.dataset.i, b);
+  };
+  siguientePregunta(J);
+}
+async function siguientePregunta(J) {
+  const C = CATS[J.c], cs = catSt(J.c);
+  if (cs.nuevo) { await mostrarNuevo(J.c, J.t); if (!vigente(J.t)) return; }
+  const obj = elegirObjetivo(J.c, J.ultimo), n = Math.min(cs.opc, cs.abiertos);
+  const otros = mezclar(C.items.slice(0, cs.abiertos).filter(x => x !== obj)).slice(0, n - 1);
+  Object.assign(J, { obj, ultimo: obj.id, errores: 0, contado: false, bloqueo: false, ops: mezclar([obj, ...otros]) });
+  const ops = $('#ops'); ops.className = 'opciones n' + n;
+  ops.innerHTML = J.ops.map((it, i) => `<button class="op entra" style="animation-delay:${i * 90}ms" data-acc="op" data-i="${i}">${ficha(J.c, it)}</button>`).join('');
+  hablar(C.pregunta(obj));
+}
+function elogio() { return S.nombre && Math.random() < .35 ? `¡Muy bien, ${S.nombre}!` : azar(ELOGIOS); }
+async function tocarOp(J, i, btn) {
+  if (J.bloqueo) return;
+  const C = CATS[J.c], it = J.ops[i];
+  if (it === J.obj) {
+    J.bloqueo = true;
+    if (!J.contado) { J.contado = true; registrar(J.c, it.id, true); }
+    btn.classList.remove('pista'); btn.classList.add('bien'); chispas(btn); sonido.acierto();
+    app.querySelectorAll('.op').forEach(o => { if (o !== btn) o.classList.add('apagado'); });
+    J.aciertos++; app.querySelectorAll('.progreso i')[J.aciertos - 1]?.classList.add('lleno');
+    await decir(`${elogio()} ¡${may(C.el(it))}!`); if (!vigente(J.t)) return;
+    if (J.aciertos >= RONDA) celebrar(J.t, () => rBuscar(J.c));
+    else { await espera(200); if (vigente(J.t)) siguientePregunta(J); }
+  } else {
+    if (!J.contado) { J.contado = true; registrar(J.c, J.obj.id, false); }
+    J.errores++;
+    btn.classList.remove('mal'); void btn.offsetWidth; btn.classList.add('mal'); sonido.error();
+    if (J.errores >= 2) app.querySelectorAll('.op')[J.ops.indexOf(J.obj)]?.classList.add('pista');
+    hablar(`${C.ese} ${C.el(it)}. ${C.pregunta(J.obj)}`);
+  }
+}
+
+/* --- Globos --- */
+const COL_GLOBO = ['#ff595e', '#ff924c', '#e0a100', '#5aa51f', '#2a9d8f', '#1982c4', '#7b2cbf', '#f72585'];
+function rGlobos(c) {
+  const C = CATS[c], cs = catSt(c);
+  const t = mostrar(`<div class="pantalla">${barra(`<div class="progreso">${'<i></i>'.repeat(RONDA)}</div>`, '<button class="redondo" data-acc="repetir" aria-label="Repetir">🔊</button>')}
+    <div class="cielo" id="cielo"><span class="nube" style="top:8%">☁️</span><span class="nube" style="top:45%;animation-delay:-22s">☁️</span></div></div>`);
+  const cielo = $('#cielo');
+  const G = { c, t, cielo, globos: [], aciertos: 0, obj: null, contado: false, errores: 0, ultSpawn: 0, ultimo: null, esperando: true };
+  alTocar = a => { if (a === 'repetir' && G.obj) hablar(C.globo(G.obj)); };
+  (async () => {
+    if (cs.nuevo) { await mostrarNuevo(c, t); if (!vigente(t)) return; }
+    nuevoObjetivo(G);
+    let antes = performance.now();
+    for (let k = 0; k < 2; k++) soltarGlobo(G, k === 0 ? G.obj : null, .45 + k * .35);
+    const bucle = ahora => {
+      if (!vigente(t)) return;
+      const dt = Math.min(.05, (ahora - antes) / 1000); antes = ahora;
+      moverGlobos(G, dt, ahora);
+      requestAnimationFrame(bucle);
+    };
+    requestAnimationFrame(bucle);
+  })();
+}
+function nuevoObjetivo(G) {
+  const C = CATS[G.c];
+  G.obj = elegirObjetivo(G.c, G.ultimo); G.ultimo = G.obj.id; G.contado = false; G.errores = 0; G.esperando = false;
+  G.globos.forEach(g => g.el.classList.remove('pista'));
+  hablar(C.globo(G.obj));
+  if (!G.globos.some(g => g.it === G.obj && g.y > G.cielo.clientHeight * .25)) soltarGlobo(G, G.obj);
+}
+function soltarGlobo(G, it, alto = 1.02) {
+  const cs = catSt(G.c), C = CATS[G.c], W = G.cielo.clientWidth, H = G.cielo.clientHeight;
+  if (!it) { const its = C.items.slice(0, cs.abiertos); it = Math.random() < .25 ? G.obj : azar(its.filter(x => x !== G.obj)) || G.obj; }
+  const el = document.createElement('div');
+  el.className = 'globo';
+  if (G.c === 'colores') { el.style.setProperty('--g', it.hex); if (it.id === 'blanco') el.classList.add('blanco'); }
+  else { el.style.setProperty('--g', azar(COL_GLOBO)); el.textContent = it.id; if (it.id.length > 1) el.classList.add('chico-txt'); }
+  G.cielo.appendChild(el);
+  const w = el.offsetWidth, carriles = Math.max(2, Math.floor(W / (w * 1.15)));
+  const ocupados = new Set(G.globos.filter(g => g.y > H - w * 2.2).map(g => g.carril));
+  const libres = [...Array(carriles).keys()].filter(k => !ocupados.has(k));
+  const carril = libres.length ? azar(libres) : Math.floor(Math.random() * carriles);
+  const g = { it, el, carril, x: (carril + .5) * (W / carriles) - w / 2, y: H * alto, vel: H / (8.5 + Math.random() * 2.5), fase: Math.random() * 6 };
+  el.style.left = g.x + 'px'; el.style.top = g.y + 'px';
+  el.addEventListener('pointerdown', e => { e.preventDefault(); sonido.despertar(); tocarGlobo(G, g); });
+  G.globos.push(g); G.ultSpawn = performance.now();
+}
+function moverGlobos(G, dt, ahora) {
+  const cs = catSt(G.c), H = G.cielo.clientHeight;
+  const max = Math.min(cs.abiertos, cs.opc + 1) + 1;
+  G.globos.forEach(g => {
+    if (g.muerto) return;
+    g.y -= g.vel * dt; g.fase += dt * 1.6;
+    g.el.style.top = g.y + 'px'; g.el.style.left = (g.x + Math.sin(g.fase) * 10) + 'px';
+    if (g.y < -g.el.offsetHeight * 1.8) { g.muerto = true; g.el.remove(); }
+  });
+  G.globos = G.globos.filter(g => !g.muerto);
+  if (G.esperando) return;
+  const vivos = G.globos.filter(g => !g.pum);
+  const objVisible = vivos.some(g => g.it === G.obj && g.y > H * .15);
+  if (!objVisible && ahora - G.ultSpawn > 500) soltarGlobo(G, G.obj);
+  else if (vivos.length < max && ahora - G.ultSpawn > 1300) soltarGlobo(G, null);
+}
+async function tocarGlobo(G, g) {
+  if (g.pum || G.esperando || !vigente(G.t)) return;
+  const C = CATS[G.c];
+  if (g.it === G.obj) {
+    g.pum = true; G.esperando = true;
+    if (!G.contado) { G.contado = true; registrar(G.c, g.it.id, true); }
+    chispas(g.el, 10); sonido.pop(); setTimeout(() => sonido.acierto(), 120);
+    g.el.classList.add('revienta'); setTimeout(() => { g.muerto = true; g.el.remove(); }, 320);
+    G.aciertos++; app.querySelectorAll('.progreso i')[G.aciertos - 1]?.classList.add('lleno');
+    await decir(`${azar(['¡Pum!', '¡Sí!', '¡Muy bien!', '¡Bravo!'])} ¡${may(C.el(g.it))}!`); if (!vigente(G.t)) return;
+    if (G.aciertos >= RONDA) celebrar(G.t, () => rGlobos(G.c));
+    else nuevoObjetivo(G);
+  } else {
+    if (!G.contado) { G.contado = true; registrar(G.c, G.obj.id, false); }
+    G.errores++;
+    g.el.classList.remove('mal'); void g.el.offsetWidth; g.el.classList.add('mal'); sonido.error();
+    if (G.errores >= 2) G.globos.forEach(x => { if (x.it === G.obj) x.el.classList.add('pista'); });
+    hablar(`${C.ese} ${C.el(g.it)}. ${C.globo(G.obj)}`);
+  }
+}
+
+/* --- Festejo de fin de ronda --- */
+function celebrar(t, otraVez) {
+  if (!vigente(t)) return;
+  const libres = FIGUS.map((_, i) => i).filter(i => !S.figus.includes(i));
+  const i = libres.length ? azar(libres) : Math.floor(Math.random() * FIGUS.length);
+  if (!S.figus.includes(i)) S.figus.push(i);
+  S.rondas++; guardar();
+  const f = FIGUS[i];
+  const ov = document.createElement('div'); ov.className = 'celebra';
+  ov.innerHTML = `<div class="txt">¡Bravo!</div><div class="premio">${f.e}</div>
+    <div class="fila"><button class="btn-grande" style="--c:#5aa51f" data-c="otra" aria-label="Otra vez">🔁</button><button class="btn-grande" style="--c:#1982c4" data-c="salir" aria-label="Volver">🏠</button></div>`;
+  app.appendChild(ov); confeti(); sonido.fanfarria();
+  setTimeout(() => { if (vigente(t)) hablar(`¡Bravo${S.nombre ? ', ' + S.nombre : ''}! ¡Ganaste ${f.g === 'f' ? 'una' : 'un'} ${f.n}!`); }, 500);
+  ov.onclick = e => {
+    const b = e.target.closest('[data-c]'); if (!b) return; sonido.toque();
+    if (b.dataset.c === 'otra') otraVez(); else atras();
+  };
+}
+
+/* --- Álbum de premios --- */
+function rAlbum() {
+  mostrar(`<div class="pantalla">${barra(`<div class="sub">⭐ ${S.figus.length} / ${FIGUS.length}</div>`)}
+    <div class="album">${FIGUS.map((f, i) => S.figus.includes(i) ? `<button class="figu" data-acc="figu" data-i="${i}">${f.e}</button>` : '<div class="figu no">?</div>').join('')}</div></div>`);
+  hablar(S.figus.length ? '¡Mirá todos tus premios!' : 'Jugá a buscar para ganar premios.');
+  alTocar = (a, b) => {
+    if (a !== 'figu') return;
+    const f = FIGUS[+b.dataset.i];
+    b.classList.remove('salta'); void b.offsetWidth; b.classList.add('salta'); sonido.toque();
+    hablar(`¡${f.g === 'f' ? 'La' : 'El'} ${f.n}!`);
+  };
+}
+
+/* --- Panel de papás --- */
+function rPadres() {
+  cargarVoces();
+  const estado = (c, it, i) => {
+    const cs = catSt(c), st = itemSt(c, it.id);
+    if (i >= cs.abiertos) return 'cerrado';
+    if (dominado(st)) return 'dom';
+    if (st.h.length && st.h.slice(-4).filter(x => !x).length >= 2) return 'cuesta';
+    return st.h.length ? 'va' : '';
+  };
+  mostrar(`<div class="pantalla">${barra('<div class="sub">Papás</div>')}
+  <div class="padres">
+    <div class="caja"><h3>Bebé</h3>
+      <label for="nom">Nombre (la voz lo felicita por su nombre)</label>
+      <input type="text" id="nom" maxlength="20" value="${S.nombre.replace(/"/g, '&quot;')}" placeholder="Ej.: Mateo"></div>
+    <div class="caja"><h3>Voz</h3>
+      <label for="voz">Voz (elegí una de mujer; se elige sola si queda en automática)</label>
+      <select id="voz"><option value="">Automática${vozActual() ? ' (' + vozActual().name + ')' : ''}</option>
+        ${voces.map(v => `<option value="${v.voiceURI.replace(/"/g, '&quot;')}"${v.voiceURI === S.voz ? ' selected' : ''}>${v.name} — ${v.lang}</option>`).join('')}</select>
+      ${voces.length ? '' : '<p>⚠️ Este equipo no tiene voces en español. En Android: Ajustes → Accesibilidad → Salida de texto a voz → Motor de Google → instalar datos de voz en Español.</p>'}
+      <label for="vel">Velocidad</label><input type="range" id="vel" min="0.6" max="1.2" step="0.05" value="${S.vel}">
+      <label for="tono">Tono (más alto = más dulce)</label><input type="range" id="tono" min="0.8" max="1.6" step="0.05" value="${S.tono}">
+      <button class="btn" data-acc="probar">🔊 Probar</button></div>
+    ${Object.entries(CATS).map(([c, C]) => { const cs = catSt(c); return `<div class="caja"><h3>${C.nombre}</h3>
+      <div class="nivel">Abiertos: <button class="btn gris" data-acc="menos" data-c="${c}">−</button><b>${cs.abiertos}</b><button class="btn" data-acc="mas" data-c="${c}">+</button> <span>· opciones en pantalla: ${Math.min(cs.opc, cs.abiertos)}</span></div>
+      <div class="chips">${C.items.map((it, i) => { const st = itemSt(c, it.id); return `<span class="chip ${estado(c, it, i)}"><b>${c === 'colores' ? `<span style="color:${it.hex === '#ffffff' ? '#aaa' : it.hex}">●</span>` : it.id}</b>${st.ok}✓ ${st.mal}✗</span>`; }).join('')}</div></div>`; }).join('')}
+    <div class="caja"><p class="leyenda">Verde: ya lo sabe · Amarillo: aprendiendo · Rojo: le está costando · Gris: todavía no apareció.<br>
+      Cuando acierta todo lo abierto (3 de 4 veces seguidas cada uno), se abre el siguiente solo. Si acierta casi siempre, aparecen más opciones a la vez; si se equivoca seguido, vuelven a ser menos.<br>
+      Si ya sabe varios, subí "Abiertos" con el +.</p>
+      <p class="leyenda">Para que no pueda salir de la app: en Android activá <b>Fijar app</b> (Ajustes → Seguridad → Fijar apps) y fijala desde la vista de apps recientes.</p>
+      <button class="btn gris" data-acc="salir">🚪 Salir de la app</button>
+      <button class="btn rojo" data-acc="borrar">Borrar todo el progreso</button>
+      <p class="leyenda">Versión ${VERSION}</p></div>
+  </div></div>`);
+  $('#nom').oninput = e => { S.nombre = e.target.value.trim(); guardar(); };
+  $('#voz').onchange = e => { S.voz = e.target.value; guardar(); hablar(`Hola${S.nombre ? ' ' + S.nombre : ''}, ¡vamos a jugar!`); };
+  $('#vel').onchange = e => { S.vel = +e.target.value; guardar(); hablar('¿Dónde está el tres?'); };
+  $('#tono').onchange = e => { S.tono = +e.target.value; guardar(); hablar('¿Dónde está el tres?'); };
+  alTocar = (a, b) => {
+    if (a === 'probar') hablar(`Hola${S.nombre ? ' ' + S.nombre : ''}. ¿Dónde está el rojo? ¡Muy bien!`);
+    if (a === 'mas' || a === 'menos') {
+      const c = b.dataset.c, cs = catSt(c);
+      cs.abiertos = Math.max(2, Math.min(CATS[c].items.length, cs.abiertos + (a === 'mas' ? 1 : -1)));
+      cs.nuevo = null; guardar(); rPadres();
+    }
+    if (a === 'borrar' && confirm('¿Borrar todo el progreso y los premios? No se puede deshacer.')) {
+      const { nombre, voz, vel, tono } = S; localStorage.removeItem(CLAVE); cargar(); Object.assign(S, { nombre, voz, vel, tono }); guardar(); rPadres();
+    }
+    if (a === 'salir') salirDeVerdad();
+  };
+}
+
+/* ---------- Que no se salga fácil ---------- */
+const instalada = () => matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone;
+function pantallaCompleta() {
+  const d = document.documentElement;
+  if (!document.fullscreenElement && d.requestFullscreen && !instalada()) d.requestFullscreen({ navigationUI: 'hide' }).catch(() => { });
+}
+let saliendo = false;
+// El botón "atrás" de Android navega dentro del juego y nunca saca de la app.
+history.replaceState({ base: 1 }, '');
+history.pushState({ trampa: 1 }, '');
+addEventListener('popstate', () => {
+  if (saliendo) return;
+  history.pushState({ trampa: 1 }, '');
+  if ($('.zoom')) { zoomTok++; callar(); $('.zoom').remove(); return; }
+  atras();
+});
+function salirDeVerdad() {
+  saliendo = true;
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => { });
+  history.go(-2);
+  setTimeout(() => { window.close(); }, 300);
+  setTimeout(() => { saliendo = false; }, 1500);
+}
+// Mantener apretado (para papás).
+function mantener(el, accion, ms = 1500) {
+  let tm;
+  const parar = () => { clearTimeout(tm); el.classList.remove('cargando'); };
+  el.addEventListener('pointerdown', e => { e.preventDefault(); el.classList.add('cargando'); tm = setTimeout(() => { parar(); accion(); }, ms); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => el.addEventListener(ev, parar));
+}
+addEventListener('contextmenu', e => { if (!e.target.closest('.padres')) e.preventDefault(); });
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
+// Que la pantalla no se apague mientras juega.
+let candado = null;
+async function pedirCandado() { try { if ('wakeLock' in navigator && document.visibilityState === 'visible' && !candado) { candado = await navigator.wakeLock.request('screen'); candado.addEventListener('release', () => { candado = null; }); } } catch (e) { } }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pedirCandado(); else callar(); });
+addEventListener('pointerdown', () => { pedirCandado(); }, { once: true });
+
+/* ---------- Arranque ---------- */
+cargar();
+ir({ p: 'inicio' });
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => { });
+window.__aj = { S, CATS, registrar, catSt, itemSt, dominado, decir, voces: () => voces, vozActual };
