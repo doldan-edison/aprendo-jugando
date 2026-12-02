@@ -272,3 +272,8 @@ img.emoji-img { height: 1em; width: 1em; margin: 0 .05em 0 .1em; vertical-align:
 .tile.foto { overflow: hidden; }
 .tile .foto-img { width: 100%; height: 100%; object-fit: cover; border-radius: 24%; pointer-events: none; -webkit-user-select: none; user-select: none; }
 .globo.con-foto .foto-img { width: 74%; height: 62%; object-fit: cover; border-radius: 50%; border: calc(var(--w) * .035) solid #fff; background: #fff; box-shadow: 0 2px 0 rgba(0, 0, 0, .15); pointer-events: none; }
+
+/* Globos cerrados hasta aprender un poco más del tema */
+.btn-grande.cerrado { filter: grayscale(.85); opacity: .6; }
+.btn-grande .falta { display: block; font-size: .55em; letter-spacing: .1em; color: #ffd23f; margin-top: 4px; }
+.engranaje { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }

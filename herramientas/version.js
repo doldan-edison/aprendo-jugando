@@ -10,6 +10,8 @@ const emojis = fs.readdirSync(path.join(raiz, 'emoji')).filter(f => f.endsWith('
 const fotos = [];
 fs.readdirSync(path.join(raiz, 'fotos')).forEach(t => fs.readdirSync(path.join(raiz, 'fotos', t)).filter(f => f.endsWith('.webp')).forEach(f => fotos.push('fotos/' + t + '/' + f)));
 let sw = leer('sw.js').replace(/'aprendo-v\d+'/, `'aprendo-v${v}'`).replace(/\?v=\d+/g, '?v=' + v);
-sw = sw.replace(/\]\.concat\(\[[^\]]*\]\);/, '].concat(' + JSON.stringify(emojis.concat(fotos)) + ');');
+sw = sw.replace(/\]\.concat\(\[[^\]]*\]\);/, '].concat(' + JSON.stringify(emojis.concat(fotos).concat(['voz/indice.json'])) + ');');
+const voz = fs.readdirSync(path.join(raiz, 'voz')).filter(f => f.endsWith('.mp3')).sort((a, b) => parseInt(a) - parseInt(b)).map(f => 'voz/' + f);
+sw = sw.replace(/const VOZ = [[^]]*];/, 'const VOZ = ' + JSON.stringify(voz) + ';');
 escribir('sw.js', sw);
-console.log('versión', v, '·', emojis.length, 'emojis ·', fotos.length, 'fotos');
+console.log('versión', v, '·', emojis.length, 'emojis ·', fotos.length, 'fotos ·', voz.length, 'grabaciones');

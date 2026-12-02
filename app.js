@@ -1,6 +1,6 @@
 'use strict';
 /* Aprendo Jugando — números, colores y letras con voz, para chiquitos. */
-const VERSION = '10';
+const VERSION = '11';
 const $ = (s, r = document) => r.querySelector(s);
 const azar = a => a[Math.floor(Math.random() * a.length)];
 const mezclar = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -215,6 +215,7 @@ function cargar() {
   try { d = JSON.parse(localStorage.getItem(CLAVE)); } catch (e) { }
   S = Object.assign({ nombre: '', voz: '', vel: 0.9, tono: 1.15, cats: {}, figus: [], rondas: 0 }, d || {});
   prepararTemas();
+  if (!S.vozGrabada) { S.voz = ''; S.vozGrabada = 1; }
 }
 function guardar() { try { localStorage.setItem(CLAVE, JSON.stringify(S)); } catch (e) { } }
 function catSt(c) { return S.cats[c] || (S.cats[c] = { abiertos: CATS[c].inicio, opc: 2, hist: [], items: {}, nuevo: null }); }
@@ -270,10 +271,49 @@ if (SINTE) {
 /* Chrome viejo de Android solo deja hablar si la primera frase sale justo de un toque:
    en el primer toque (al soltar el dedo) se dice algo mudo y desde ahí ya puede hablar siempre. */
 function desbloquearVoz() {
-  if (!SINTE || vozLista) return;
-  vozLista = true; cargarVoces();
-  try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'es-ES'; SINTE.speak(u); } catch (e) { }
-  setTimeout(() => { const p = pendiente; pendiente = null; if (p && p.id === habId) { try { SINTE.cancel(); SINTE.speak(p.u); } catch (e) { } } }, 150);
+  if (vozLista) return;
+  vozLista = true; sonido.despertar();
+  if (SINTE) { cargarVoces(); try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'es-ES'; SINTE.speak(u); } catch (e) { } }
+  setTimeout(() => { const p = pendiente; pendiente = null; if (p && p.id === habId) p.run(); }, 150);
+}
+
+/* Voz grabada (Tania, de Paraguay, hecha con edge-tts): una grabación por oración en voz/<n>.mp3,
+   y voz/indice.json dice qué número tiene cada oración. Suena por el mismo camino que los efectos,
+   así que anda aunque el equipo no tenga voz. Si una oración no está grabada se usa la voz del equipo. */
+let VOZ_IDX = null, fuenteVoz = null;
+const vozBuf = {};
+try { fetch('voz/indice.json').then(r => r.ok ? r.json() : null).then(j => { VOZ_IDX = j; }).catch(() => { }); } catch (e) { }
+const oraciones = t => (t.match(/[^.!?]+[.!?]*/g) || []).map(x => x.trim()).filter(Boolean);
+const usaGrabada = () => !S.voz && !!VOZ_IDX && !!(window.AudioContext || window.webkitAudioContext);
+function numVoz(o) {
+  if (VOZ_IDX[o] != null) return VOZ_IDX[o];
+  if (S.nombre) { const sin = o.split(', ' + S.nombre).join('').split(' ' + S.nombre).join(''); if (VOZ_IDX[sin] != null) return VOZ_IDX[sin]; }
+  return null;
+}
+function bufferVoz(n) {
+  if (vozBuf[n]) return vozBuf[n];
+  const c = sonido.despertar();
+  return vozBuf[n] = fetch('voz/' + n + '.mp3').then(r => { if (!r.ok) throw new Error('falta'); return r.arrayBuffer(); })
+    .then(ab => new Promise((ok, mal) => { const p = c.decodeAudioData(ab, ok, mal); if (p && p.catch) p.catch(mal); }))
+    .catch(e => { delete vozBuf[n]; throw e; });
+}
+function pararGrabada() { if (fuenteVoz) { const f = fuenteVoz; fuenteVoz = null; try { f.onended = null; f.stop(); } catch (e) { } } }
+function decirGrabada(ns, id, termina) {
+  const c = sonido.despertar(); let i = 0;
+  ns.forEach(n => { bufferVoz(n).catch(() => { }); });
+  const sig = () => {
+    if (id !== habId) return;
+    if (i >= ns.length) { termina(); return; }
+    bufferVoz(ns[i++]).then(buf => {
+      if (id !== habId) return;
+      pararGrabada();
+      const src = c.createBufferSource(), g = c.createGain();
+      src.buffer = buf; g.gain.value = 1; src.connect(g); g.connect(c.destination);
+      src.onended = () => { if (fuenteVoz === src) fuenteVoz = null; setTimeout(sig, 70); };
+      fuenteVoz = src; src.start(0); vozDijo++;
+    }).catch(() => { vozError = 'no cargó una grabación'; sig(); });
+  };
+  sig();
 }
 let pendiente = null;
 ['touchend', 'pointerup', 'mouseup', 'click', 'keydown'].forEach(ev => addEventListener(ev, desbloquearVoz, true));
@@ -286,11 +326,12 @@ function puntaje(v) {
   return p;
 }
 function vozActual() {
-  if (S.voz) { const v = voces.find(v => v.voiceURI === S.voz); if (v) return v; }
+  if (S.voz && S.voz !== 'auto') { const v = voces.find(v => v.voiceURI === S.voz); if (v) return v; }
   return voces.slice().sort((a, b) => puntaje(b) - puntaje(a))[0] || null;
 }
 function diagVoz() {
-  if (!SINTE) return '⚠️ Este navegador no tiene voz. Abrí el juego con Google Chrome actualizado.';
+  if (usaGrabada()) return `Usando la voz grabada (Tania)${vozDijo ? ' · ya habló ' + vozDijo + ' veces ✓' : ''}${vozError ? ' · último error: ' + vozError : ''}`;
+  if (!SINTE) return '⚠️ Este navegador no tiene voz. Elegí la voz grabada.';
   const v = vozActual();
   return `Voces del equipo: ${todasVoces} · en español: ${voces.length}${v ? ' · usando: ' + v.name : ''}${vozDijo ? ' · ya habló ' + vozDijo + ' veces ✓' : ''}${vozError ? ' · último error: ' + vozError : ''}`;
 }
@@ -299,6 +340,17 @@ function decir(txt) {
   return new Promise(fin => {
     const id = ++habId; let listo = false;
     const termina = () => { if (listo) return; listo = true; if (id === habId) fin(); };
+    if (usaGrabada()) {
+      const ns = oraciones(txt).map(numVoz);
+      if (ns.length && ns.every(n => n != null)) {
+        if (SINTE) SINTE.cancel();
+        pararGrabada();
+        const run = () => decirGrabada(ns, id, termina);
+        if (!vozLista) pendiente = { id, run }; else run();
+        setTimeout(termina, 5000 + txt.length * 150);
+        return;
+      }
+    }
     if (!SINTE) { setTimeout(termina, 400 + txt.length * 60); return; }
     const ocupado = SINTE.speaking || SINTE.pending;
     if (ocupado) SINTE.cancel();
@@ -310,13 +362,13 @@ function decir(txt) {
     u.onerror = e => { vozError = (e && e.error) || 'error'; termina(); };
     // En Android, hablar justo después de cortar a veces no suena: se espera un ratito.
     const dale = () => { if (id !== habId) return; try { if (SINTE.paused) SINTE.resume(); SINTE.speak(u); } catch (e) { vozError = String(e); termina(); } };
-    if (!vozLista) pendiente = { u, id }; // todavía no tocó la pantalla: se dice apenas la toque
+    if (!vozLista) pendiente = { id, run: dale }; // todavía no tocó la pantalla: se dice apenas la toque
     else if (ocupado) setTimeout(dale, 120); else dale();
     setTimeout(termina, 2500 + txt.length * 110 / S.vel);
   });
 }
 const hablar = txt => { decir(txt); };
-function callar() { habId++; if (SINTE) SINTE.cancel(); }
+function callar() { habId++; pararGrabada(); if (SINTE) SINTE.cancel(); }
 
 /* ---------- Sonidos ---------- */
 const sonido = (() => {
@@ -468,16 +520,22 @@ function rInicio() {
 }
 
 /* --- Menú de una categoría --- */
+const GLOBOS_DESDE = 2; // los globos se abren cuando aprendió 2 cosas nuevas del tema
+const globosAbiertos = c => catSt(c).abiertos >= CATS[c].inicio + GLOBOS_DESDE;
 function rMenu(c) {
-  const C = CATS[c];
+  const C = CATS[c], cs = catSt(c), gOk = globosAbiertos(c);
   mostrar(`<div class="pantalla">${barra(`<div class="sub">${C.nombre}</div>`)}
     <div class="grandes">
       <button class="btn-grande" style="--c:#ff924c" data-acc="conocer"><span class="ico">👀</span>Conocer</button>
       <button class="btn-grande" style="--c:#1982c4" data-acc="buscar"><span class="ico">🔍</span>Buscar</button>
-      <button class="btn-grande" style="--c:#f72585" data-acc="globos"><span class="ico">🎈</span>Globos</button>
+      <button class="btn-grande${gOk ? '' : ' cerrado'}" style="--c:#f72585" data-acc="globos"><span class="ico">🎈</span>Globos${gOk ? '' : `<small class="falta">${'★'.repeat(Math.max(0, cs.abiertos - C.inicio))}${'☆'.repeat(C.inicio + GLOBOS_DESDE - Math.max(cs.abiertos, C.inicio))}</small>`}</button>
     </div></div>`);
-  hablar(C.nombre);
-  alTocar = a => { sonido.toque(); ir({ p: a, c }); };
+  if (gOk && !cs.avisoGlobos) { cs.avisoGlobos = 1; guardar(); hablar('¡Ya se abrieron los globos! ¡A jugar!'); }
+  else hablar(C.nombre);
+  alTocar = a => {
+    if (a === 'globos' && !gOk) { sonido.error(); hablar('Los globos todavía están cerrados. ¡Jugá a buscar y aprendé cosas nuevas para abrirlos!'); return; }
+    sonido.toque(); ir({ p: a, c });
+  };
 }
 
 /* --- Conocer --- */
@@ -555,7 +613,7 @@ function rBuscar(c) {
     <div class="opciones" id="ops"></div></div>`);
   const J = { c, t, aciertos: 0, obj: null, ops: [], errores: 0, contado: false, bloqueo: true, ultimo: null };
   alTocar = (a, b) => {
-    if (a === 'repetir') { if (J.obj && !J.oye && !J.bloqueo) consigna(J, C.pregunta(J.obj)); }
+    if (a === 'repetir') { desbloquearVoz(); sonido.toque(); if (J.obj && !J.bloqueo) consigna(J, C.pregunta(J.obj)); }
     if (a === 'op') tocarOp(J, +b.dataset.i, b);
   };
   siguientePregunta(J);
@@ -609,7 +667,7 @@ function rGlobos(c) {
     <div class="cielo" id="cielo"><span class="nube" style="top:8%">☁️</span><span class="nube" style="top:45%;animation-delay:-22s">☁️</span></div></div>`);
   const cielo = $('#cielo');
   const G = { c, t, cielo, globos: [], aciertos: 0, obj: null, contado: false, errores: 0, ultSpawn: 0, ultimo: null, esperando: true };
-  alTocar = a => { if (a === 'repetir' && G.obj && !G.oye && !G.esperando) consigna(G, C.globo(G.obj)); };
+  alTocar = a => { if (a === 'repetir') { desbloquearVoz(); sonido.toque(); if (G.obj && !G.esperando) consigna(G, C.globo(G.obj)); } };
   (async () => {
     if (cs.nuevo) { await mostrarNuevo(c, t); if (!vigente(t)) return; }
     nuevoObjetivo(G);
@@ -737,11 +795,11 @@ function rPadres() {
       ${Object.keys(CATS).map(k => `<label class="tema"><input type="checkbox" data-tema="${k}"${temasVisibles().includes(k) ? ' checked' : ''}> ${CATS[k].nombre}</label>`).join('')}</div>
     <div class="caja"><h3>Voz</h3>
       <label for="voz">Voz (elegí una de mujer; se elige sola si queda en automática)</label>
-      <select id="voz"><option value="">Automática${vozActual() ? ' (' + vozActual().name + ')' : ''}</option>
+      <select id="voz"><option value="">Voz grabada: Tania (recomendada, anda en todos los equipos)</option><option value="auto"${S.voz === 'auto' ? ' selected' : ''}>Voz del equipo, automática${vozActual() ? ' (' + vozActual().name + ')' : ''}</option>
         ${voces.map(v => `<option value="${v.voiceURI.replace(/"/g, '&quot;')}"${v.voiceURI === S.voz ? ' selected' : ''}>${v.name} — ${v.lang}</option>`).join('')}</select>
       <p class="leyenda" id="diagvoz">${diagVoz()}</p>
       ${voces.length ? '' : '<p>⚠️ Este equipo no tiene voces en español. En Android: Ajustes → Administración general (o Idioma y entrada) → Salida de texto a voz → elegir el <b>Motor de texto a voz de Google</b> → ⚙️ → Instalar datos de voz → Español. Si no aparece el motor de Google, instalá “Servicios de voz de Google” desde Play Store.</p>'}
-      <label for="vel">Velocidad</label><input type="range" id="vel" min="0.6" max="1.2" step="0.05" value="${S.vel}">
+      <p class="leyenda">Velocidad y tono son solo para la voz del equipo.</p><label for="vel">Velocidad</label><input type="range" id="vel" min="0.6" max="1.2" step="0.05" value="${S.vel}">
       <label for="tono">Tono (más alto = más dulce)</label><input type="range" id="tono" min="0.8" max="1.6" step="0.05" value="${S.tono}">
       <button class="btn" data-acc="probar">🔊 Probar</button></div>
     ${Object.entries(CATS).map(([c, C]) => { const cs = catSt(c); return `<div class="caja"><h3>${C.nombre}</h3>
@@ -807,11 +865,23 @@ function salirDeVerdad() {
   setTimeout(() => { saliendo = false; }, 1500);
 }
 // Mantener apretado (para papás).
+// Se abre manteniendo apretado 1,5 s o tocando 5 veces seguidas (en algunos Android el "mantener" se corta solo).
 function mantener(el, accion, ms = 1500) {
-  let tm;
-  const parar = () => { clearTimeout(tm); el.classList.remove('cargando'); };
-  el.addEventListener('pointerdown', e => { e.preventDefault(); el.classList.add('cargando'); tm = setTimeout(() => { parar(); accion(); }, ms); });
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => el.addEventListener(ev, parar));
+  let tm = null, toques = [], hecho = false;
+  const parar = () => { clearTimeout(tm); tm = null; el.classList.remove('cargando'); };
+  const dale = () => { if (hecho) return; hecho = true; parar(); accion(); };
+  const empieza = e => {
+    if (e.cancelable) e.preventDefault();
+    if (tm) return;
+    el.classList.add('cargando'); tm = setTimeout(dale, ms);
+    const ahora = Date.now(); toques = toques.filter(x => ahora - x < 2500); toques.push(ahora);
+    if (toques.length >= 5) dale();
+  };
+  el.addEventListener('touchstart', empieza, { passive: false });
+  el.addEventListener('mousedown', empieza);
+  el.addEventListener('touchend', e => { if (e.cancelable) e.preventDefault(); parar(); desbloquearVoz(); }, { passive: false });
+  el.addEventListener('mouseup', parar);
+  el.addEventListener('mouseleave', parar);
 }
 addEventListener('contextmenu', e => { if (!e.target.closest('.padres')) e.preventDefault(); });
 document.addEventListener('gesturestart', e => e.preventDefault());
