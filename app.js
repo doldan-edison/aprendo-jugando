@@ -1,6 +1,6 @@
 'use strict';
 /* Aprendo Jugando — números, colores y letras con voz, para chiquitos. */
-const VERSION = '7';
+const VERSION = '8';
 const $ = (s, r = document) => r.querySelector(s);
 const azar = a => a[Math.floor(Math.random() * a.length)];
 const mezclar = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -128,6 +128,28 @@ CATS.comidas = {
   intro: '¡Vamos a conocer las frutas y las comidas!'
 };
 
+CATS.cosas = {
+  nombre: 'Cosas', color: '#ef6f9a', inicio: 3,
+  ico: '<span>⚽</span><span>🧸</span><span>👟</span>',
+  // Primero lo que usa todos los días, después lo de la casa y al final los instrumentos.
+  items: [
+    ['pelota', 'la', '⚽', 'es para jugar'], ['zapato', 'el', '👟', 'se pone en el pie'], ['osito', 'el', '🧸', 'es suavecito para abrazar'],
+    ['cama', 'la', '🛏️', 'es para dormir'], ['taza', 'la', '☕', 'es para tomar la leche'], ['cuchara', 'la', '🥄', 'es para comer la sopa'],
+    ['libro', 'el', '📖', 'tiene cuentos'], ['silla', 'la', '🪑', 'es para sentarse'], ['teléfono', 'el', '📱', 'hace ring, ring'],
+    ['tele', 'la', '📺', 'es para mirar dibujitos'], ['llave', 'la', '🔑', 'abre la puerta'], ['reloj', 'el', '⏰', 'hace tic, tac'],
+    ['lápiz', 'el', '✏️', 'es para dibujar'], ['remera', 'la', '👕', 'se pone en el cuerpo'], ['sombrero', 'el', '👒', 'se pone en la cabeza'],
+    ['paraguas', 'el', '☂️', 'nos cubre de la lluvia'], ['mochila', 'la', '🎒', 'lleva las cosas'], ['cepillo de dientes', 'el', '🪥', 'limpia los dientes'],
+    ['jabón', 'el', '🧼', 'hace espuma'], ['guitarra', 'la', '🎸', 'hace música'], ['tambor', 'el', '🥁', 'hace pum, pum'], ['campana', 'la', '🔔', 'hace din, don']
+  ].map(([id, art, ej, hace]) => ({ id, habla: id, art, ej, hace })),
+  emoji: true,
+  el: it => it.art + ' ' + it.habla,
+  ese: it => it.art === 'la' ? 'Esa es' : 'Ese es',
+  pregunta: it => `¿Dónde está ${it.art} ${it.habla}?`,
+  globo: it => `¡Tocá el globo con ${it.art} ${it.habla}!`,
+  nuevo: it => `¡Mirá! ¡Una cosa nueva! ${may(it.art)} ${it.habla} ${it.hace}.`,
+  intro: '¡Vamos a conocer las cosas de la casa!'
+};
+
 /* Formas: dibujadas en SVG (100×100). */
 const poli = (n, r, giro = -90, r2) => Array.from({ length: n * (r2 ? 2 : 1) }, (_, i) => {
   const rr = r2 && i % 2 ? r2 : r, a = (giro + i * 360 / (n * (r2 ? 2 : 1))) * Math.PI / 180;
@@ -180,25 +202,13 @@ const ELOGIOS = ['¡Muy bien!', '¡Excelente!', '¡Bravo!', '¡Genial!', '¡Eso 
 /* ---------- Guardado ---------- */
 const CLAVE = 'aprendo.v1';
 let S;
-/* Temas: al principio se ven pocos y se abre otro cada RONDAS_TEMA rondas ganadas. */
-const ORDEN_TEMAS = ['numeros', 'colores', 'animales', 'transportes', 'comidas', 'formas', 'letras'];
-const TEMAS_INICIO = 3, RONDAS_TEMA = 4;
+/* Temas: se ven todos desde el principio; los papás pueden ocultar alguno en el panel.
+   Lo que se abre jugando es la cantidad de cosas dentro de cada tema. */
 function prepararTemas() {
-  if (!Array.isArray(S.temas)) {
-    // También quien ya venía jugando arranca con pocos temas (el progreso de cada tema se conserva).
-    S.temas = ORDEN_TEMAS.slice(0, TEMAS_INICIO);
-    S.ultTema = S.rondas;
-  }
-  S.ocultos = S.ocultos || []; S.temasNuevos = S.temasNuevos || [];
+  S.ocultos = S.ocultos || [];
+  delete S.temasNuevos; delete S.temas; delete S.ultTema;
 }
-const temasVisibles = () => { const v = Object.keys(CATS).filter(k => S.temas.includes(k) && !S.ocultos.includes(k)); return v.length ? v : ['numeros']; };
-function liberarTema() {
-  if (S.rondas - S.ultTema < RONDAS_TEMA) return null;
-  const k = ORDEN_TEMAS.find(k => !S.temas.includes(k) && !S.ocultos.includes(k));
-  if (!k) return null;
-  S.temas.push(k); S.temasNuevos.push(k); S.ultTema = S.rondas; guardar();
-  return k;
-}
+const temasVisibles = () => { const v = Object.keys(CATS).filter(k => !S.ocultos.includes(k)); return v.length ? v : ['numeros']; };
 function cargar() {
   let d = null;
   try { d = JSON.parse(localStorage.getItem(CLAVE)); } catch (e) { }
@@ -208,7 +218,8 @@ function cargar() {
 function guardar() { try { localStorage.setItem(CLAVE, JSON.stringify(S)); } catch (e) { } }
 function catSt(c) { return S.cats[c] || (S.cats[c] = { abiertos: CATS[c].inicio, opc: 2, hist: [], items: {}, nuevo: null }); }
 function itemSt(c, id) { const cs = catSt(c); return cs.items[id] || (cs.items[id] = { ok: 0, mal: 0, h: [] }); }
-function dominado(st) { const h = st.h.slice(-4); return h.length >= 3 && suma(h) >= 3 && h[h.length - 1] === 1; }
+/* Lo sabe cuando acertó a la primera las 2 últimas veces que apareció. */
+function dominado(st) { const h = st.h.slice(-2); return h.length >= 2 && suma(h) === 2; }
 
 /* Registra una respuesta y hace avanzar la dificultad. */
 function registrar(c, id, ok) {
@@ -217,8 +228,8 @@ function registrar(c, id, ok) {
   ok ? st.ok++ : st.mal++;
   cs.hist.push(ok ? 1 : 0); if (cs.hist.length > 10) cs.hist.shift();
   const tope = Math.min(4, cs.abiertos);
-  if (cs.hist.length >= 8 && suma(cs.hist.slice(-8)) >= 7 && cs.opc < tope) { cs.opc++; cs.hist = []; }
-  else if (cs.hist.length >= 6 && suma(cs.hist.slice(-6)) <= 3 && cs.opc > 2) { cs.opc--; cs.hist = []; }
+  if (cs.hist.length >= 5 && suma(cs.hist.slice(-5)) >= 5 && cs.opc < tope) { cs.opc++; cs.hist = []; }
+  else if (cs.hist.length >= 5 && suma(cs.hist.slice(-5)) <= 2 && cs.opc > 2) { cs.opc--; cs.hist = []; }
   if (cs.abiertos < C.items.length && C.items.slice(0, cs.abiertos).every(it => dominado(itemSt(c, it.id)))) {
     cs.abiertos++;
     cs.nuevo = C.items[cs.abiertos - 1].id;
@@ -416,10 +427,10 @@ function rInicio() {
     <div class="barra"><button class="redondo" data-acc="album" aria-label="Mis premios">⭐${S.figus.length ? `<b class="cuenta">${S.figus.length}</b>` : ''}</button>
       <button class="redondo engranaje" id="engranaje" aria-label="Papás (mantener apretado)">⚙️</button></div>
     <h1 class="titulo">${'Aprendo Jugando'.split('').map((l, i) => l === ' ' ? ' ' : `<span style="color:${PALETA[i % 10]};animation-delay:${i * .12}s">${l}</span>`).join('')}</h1>
-    <div class="grandes cats" style="--n:${Math.max(3, temasVisibles().length)}">${temasVisibles().map(k => { const C = CATS[k]; return `<button class="btn-grande${S.temasNuevos.includes(k) ? ' tema-nuevo' : ''}" style="--c:${C.color}" data-acc="cat" data-c="${k}"><span class="ico">${C.ico}</span>${C.nombre}</button>`; }).join('')}</div>
+    <div class="grandes cats" style="--n:${Math.max(3, temasVisibles().length)}"${temasVisibles().length > 6 ? ' data-muchos="1"' : ''}>${temasVisibles().map(k => { const C = CATS[k]; return `<button class="btn-grande" style="--c:${C.color}" data-acc="cat" data-c="${k}"><span class="ico">${C.ico}</span>${C.nombre}</button>`; }).join('')}</div>
   </div>`);
   alTocar = (a, b) => {
-    if (a === 'cat') { sonido.toque(); S.temasNuevos = S.temasNuevos.filter(k => k !== b.dataset.c); guardar(); pantallaCompleta(); ir({ p: 'menu', c: b.dataset.c }); }
+    if (a === 'cat') { sonido.toque(); pantallaCompleta(); ir({ p: 'menu', c: b.dataset.c }); }
     if (a === 'album') { sonido.toque(); ir({ p: 'album' }); }
   };
   mantener($('#engranaje'), () => ir({ p: 'padres' }));
@@ -650,14 +661,12 @@ function celebrar(t, otraVez) {
   const i = libres.length ? azar(libres) : Math.floor(Math.random() * FIGUS.length);
   if (!S.figus.includes(i)) S.figus.push(i);
   S.rondas++; guardar();
-  const temaNuevo = liberarTema();
   const f = FIGUS[i];
   const ov = document.createElement('div'); ov.className = 'celebra';
   ov.innerHTML = `<div class="txt">¡Bravo!</div><div class="premio">${f.e}</div>
     <div class="fila"><button class="btn-grande" style="--c:#5aa51f" data-c="otra" aria-label="Otra vez">🔁</button><button class="btn-grande" style="--c:#1982c4" data-c="salir" aria-label="Volver">🏠</button></div>`;
   app.appendChild(ov); confeti(); sonido.fanfarria();
-  setTimeout(() => { if (vigente(t)) hablar(`¡Bravo${S.nombre ? ', ' + S.nombre : ''}! ¡Ganaste ${f.g === 'f' ? 'una' : 'un'} ${f.n}!` + (temaNuevo ? ` ¡Y se abrió un juego nuevo: ${CATS[temaNuevo].nombre}!` : '')); }, 500);
-  if (temaNuevo) { const n = document.createElement('div'); n.className = 'aviso-tema'; n.innerHTML = `¡Juego nuevo! <span>${CATS[temaNuevo].ico}</span> ${CATS[temaNuevo].nombre}`; ov.insertBefore(n, ov.querySelector('.fila')); }
+  setTimeout(() => { if (vigente(t)) hablar(`¡Bravo${S.nombre ? ', ' + S.nombre : ''}! ¡Ganaste ${f.g === 'f' ? 'una' : 'un'} ${f.n}!`); }, 500);
   ov.onclick = e => {
     const b = e.target.closest('[data-c]'); if (!b) return; sonido.toque();
     if (b.dataset.c === 'otra') otraVez(); else atras();
@@ -693,8 +702,8 @@ function rPadres() {
       <label for="nom">Nombre (la voz lo felicita por su nombre)</label>
       <input type="text" id="nom" maxlength="20" value="${S.nombre.replace(/"/g, '&quot;')}" placeholder="Ej.: Mateo"></div>
     <div class="caja"><h3>Temas</h3>
-      <p class="leyenda">Empieza con ${TEMAS_INICIO} temas y se abre otro cada ${RONDAS_TEMA} premios ganados (van ${S.rondas - S.ultTema} de ${RONDAS_TEMA}). Marcá o desmarcá para mostrar u ocultar.</p>
-      ${ORDEN_TEMAS.map(k => `<label class="tema"><input type="checkbox" data-tema="${k}"${temasVisibles().includes(k) ? ' checked' : ''}> ${CATS[k].nombre}${S.temas.includes(k) ? '' : ' <small>(todavía cerrado)</small>'}</label>`).join('')}</div>
+      <p class="leyenda">Desmarcá los que no quieras que aparezcan en el inicio.</p>
+      ${Object.keys(CATS).map(k => `<label class="tema"><input type="checkbox" data-tema="${k}"${temasVisibles().includes(k) ? ' checked' : ''}> ${CATS[k].nombre}</label>`).join('')}</div>
     <div class="caja"><h3>Voz</h3>
       <label for="voz">Voz (elegí una de mujer; se elige sola si queda en automática)</label>
       <select id="voz"><option value="">Automática${vozActual() ? ' (' + vozActual().name + ')' : ''}</option>
@@ -707,7 +716,7 @@ function rPadres() {
       <div class="nivel">Abiertos: <button class="btn gris" data-acc="menos" data-c="${c}">−</button><b>${cs.abiertos}</b><button class="btn" data-acc="mas" data-c="${c}">+</button> <span>· opciones en pantalla: ${Math.min(cs.opc, cs.abiertos)}</span></div>
       <div class="chips">${C.items.map((it, i) => { const st = itemSt(c, it.id); return `<span class="chip ${estado(c, it, i)}"><b>${c === 'colores' ? `<span style="color:${it.hex === '#ffffff' ? '#aaa' : it.hex}">●</span>` : C.emoji ? it.ej : c === 'formas' ? formaSvg(it.id, it.color) : it.id}</b>${st.ok}✓ ${st.mal}✗</span>`; }).join('')}</div></div>`; }).join('')}
     <div class="caja"><p class="leyenda">Verde: ya lo sabe · Amarillo: aprendiendo · Rojo: le está costando · Gris: todavía no apareció.<br>
-      Cuando acierta todo lo abierto (3 de 4 veces seguidas cada uno), se abre el siguiente solo. Si acierta casi siempre, aparecen más opciones a la vez; si se equivoca seguido, vuelven a ser menos.<br>
+      Cuando acierta todo lo abierto (2 veces seguidas a la primera cada uno), se abre el siguiente solo. Si acierta casi siempre, aparecen más opciones a la vez; si se equivoca seguido, vuelven a ser menos.<br>
       Si ya sabe varios, subí "Abiertos" con el +.</p>
       <p class="leyenda">Para que no pueda salir de la app: en Android activá <b>Fijar app</b> (Ajustes → Seguridad → Fijar apps) y fijala desde la vista de apps recientes.</p>
       <button class="btn gris" data-acc="salir">🚪 Salir de la app</button>
@@ -716,9 +725,9 @@ function rPadres() {
   </div></div>`);
   app.querySelectorAll('[data-tema]').forEach(ch => ch.onchange = () => {
     const k = ch.dataset.tema;
-    if (ch.checked) { if (!S.temas.includes(k)) S.temas.push(k); S.ocultos = S.ocultos.filter(x => x !== k); }
+    if (ch.checked) S.ocultos = S.ocultos.filter(x => x !== k);
     else { if (!S.ocultos.includes(k)) S.ocultos.push(k); }
-    S.temasNuevos = S.temasNuevos.filter(x => x !== k); guardar();
+    guardar();
   });
   $('#nom').oninput = e => { S.nombre = e.target.value.trim(); guardar(); };
   $('#voz').onchange = e => { S.voz = e.target.value; guardar(); hablar(`Hola${S.nombre ? ' ' + S.nombre : ''}, ¡vamos a jugar!`); };

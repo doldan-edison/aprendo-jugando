@@ -256,3 +256,14 @@ img.emoji-img { height: 1em; width: 1em; margin: 0 .05em 0 .1em; vertical-align:
     .opciones.n2 .tile { --t: min(58vh, 36vw); }
   }
 }
+
+/* Inicio con muchos temas: en vertical, dos columnas de botones altos; en horizontal, cuatro columnas */
+@media (orientation: portrait) {
+  .grandes.cats[data-muchos] { grid-template-columns: 1fr 1fr; }
+  .grandes.cats[data-muchos] .btn-grande { flex-direction: column; min-height: clamp(90px, 17vh, 220px); font-size: clamp(20px, 5.6vw, 40px); }
+  .grandes.cats[data-muchos] .btn-grande > .ico { margin: 0 0 1vmin 0; }
+}
+@media (orientation: landscape) {
+  .grandes.cats[data-muchos] { grid-template-columns: repeat(4, 1fr); }
+  .grandes.cats[data-muchos] .btn-grande { min-height: clamp(70px, 28vh, 220px); font-size: clamp(18px, 2.8vw, 40px); }
+}
